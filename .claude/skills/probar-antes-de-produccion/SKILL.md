@@ -64,7 +64,8 @@ Solo con `npm test` en verde (0 fallas):
 1. `vercel deploy` (preview) → `npm test -- --url=<url del preview>`.
 2. Si pasa, **pedir confirmación al usuario** y recién ahí `vercel --prod`.
 3. Después del deploy a producción, una pasada rápida sin admin:
-   `npm test -- --url=https://catalogo-dinar3dwx.vercel.app --sin-navegador`.
+   `npm test -- --url=https://dinar3dwax.joyasdinar.com --sin-navegador`
+   (dominio principal; `git push` a main no despliega solo, hay que usar `vercel --prod`).
 
 ## 5. Mantener las pruebas
 
