@@ -121,6 +121,11 @@
     <div id="grid-stats-taller" class="grid-stats"></div>
     <div id="grid-stats-taller-estados" class="grid-stats" style="margin-top:12px;"></div>
 
+    <h2 class="titulo-seccion" style="font-size:0.95rem; margin-top:24px;">Pedidos del catálogo</h2>
+    <p style="color:var(--gris); margin-top:-8px;">De todo lo anterior, solo lo que entró por el catálogo público (no lo que se crea a mano en el taller).</p>
+    <div id="grid-stats-catalogo" class="grid-stats"></div>
+    <div id="grid-stats-catalogo-estados" class="grid-stats" style="margin-top:12px;"></div>
+
     <div class="grid-graficas fila-ancha" id="contenedor-graficas-taller" style="display:none; margin-top:20px;">
       <div class="tarjeta-grafica">
         <div class="tarjeta-grafica-cabecera">
@@ -280,17 +285,48 @@ async function cargarStats() {
   }
 }
 
+// Dibuja una fila de tarjetas de stat (icono + valor + etiqueta); se usa
+// tanto para el total del taller como para el desglose del catálogo.
+function renderTarjetasStat(elemento, tarjetas) {
+  elemento.innerHTML = tarjetas
+    .map(
+      (t) => `
+      <div class="tarjeta-stat ${t.alerta ? "icono-alerta" : ""}">
+        <div class="tarjeta-stat-cabecera"><span class="icono-stat">${t.icono}</span></div>
+        <div class="valor">${t.valor}</div>
+        <div class="etiqueta">${t.etiqueta}</div>
+      </div>`
+    )
+    .join("");
+}
+
+// "en_impresion" ya no es un paso del tablero en dinar-3dwax: se deja fuera
+// para no mostrar una tarjeta que siempre va a estar en 0.
+const ETIQUETA_ESTADO_TALLER = {
+  pendiente: "Pendiente",
+  empacado: "Empacado",
+  entregado: "Entregado",
+};
+
+function renderGridEstados(elemento, porEstado) {
+  elemento.innerHTML = Object.entries(porEstado || {})
+    .filter(([estado]) => estado in ETIQUETA_ESTADO_TALLER)
+    .map(
+      ([estado, cantidad]) => `
+      <div class="tarjeta-stat">
+        <div class="valor">${cantidad}</div>
+        <div class="etiqueta">${ETIQUETA_ESTADO_TALLER[estado]}</div>
+      </div>`
+    )
+    .join("");
+}
+
 async function cargarStatsTaller() {
   const mensaje = document.getElementById("taller-stats-mensaje");
   const grid = document.getElementById("grid-stats-taller");
   const gridEstados = document.getElementById("grid-stats-taller-estados");
-
-  const ETIQUETA_ESTADO_TALLER = {
-    pendiente: "Pendiente",
-    en_impresion: "En impresión",
-    empacado: "Empacado",
-    entregado: "Entregado",
-  };
+  const gridCatalogo = document.getElementById("grid-stats-catalogo");
+  const gridCatalogoEstados = document.getElementById("grid-stats-catalogo-estados");
 
   try {
     const r = await fetch("/api/admin/estadisticas-taller");
@@ -301,7 +337,7 @@ async function cargarStatsTaller() {
     const datos = await r.json();
     if (!r.ok) throw new Error(datos.error || "No se pudo cargar");
 
-    const tarjetas = [
+    renderTarjetasStat(grid, [
       { valor: formatearPrecioAdmin(datos.ingresosMesActual), etiqueta: "Ingresos del mes (taller)", icono: "💵" },
       { valor: formatearPrecioAdmin(datos.gananciaMesActual), etiqueta: "Ganancia del mes (taller)", icono: "📈" },
       { valor: datos.pedidosMesActual, etiqueta: "Pedidos del mes (taller)", icono: "🧾" },
@@ -311,27 +347,25 @@ async function cargarStatsTaller() {
         icono: "⏳",
         alerta: datos.saldoPendienteTotal > 0,
       },
-    ];
-    grid.innerHTML = tarjetas
-      .map(
-        (t) => `
-        <div class="tarjeta-stat ${t.alerta ? "icono-alerta" : ""}">
-          <div class="tarjeta-stat-cabecera"><span class="icono-stat">${t.icono}</span></div>
-          <div class="valor">${t.valor}</div>
-          <div class="etiqueta">${t.etiqueta}</div>
-        </div>`
-      )
-      .join("");
+    ]);
+    renderGridEstados(gridEstados, datos.porEstado);
 
-    gridEstados.innerHTML = Object.entries(datos.porEstado || {})
-      .map(
-        ([estado, cantidad]) => `
-        <div class="tarjeta-stat">
-          <div class="valor">${cantidad}</div>
-          <div class="etiqueta">${ETIQUETA_ESTADO_TALLER[estado] || estado}</div>
-        </div>`
-      )
-      .join("");
+    // Mismo desglose de arriba, pero solo para lo que entró por el
+    // catálogo público (ver getEstadisticasPorOrigen en dinar-3dwax).
+    if (datos.catalogo) {
+      renderTarjetasStat(gridCatalogo, [
+        { valor: formatearPrecioAdmin(datos.catalogo.ingresosMesActual), etiqueta: "Ingresos del mes (catálogo)", icono: "💵" },
+        { valor: formatearPrecioAdmin(datos.catalogo.gananciaMesActual), etiqueta: "Ganancia del mes (catálogo)", icono: "📈" },
+        { valor: datos.catalogo.pedidosMesActual, etiqueta: "Pedidos del mes (catálogo)", icono: "🧾" },
+        {
+          valor: formatearPrecioAdmin(datos.catalogo.saldoPendienteTotal),
+          etiqueta: "Saldo por cobrar (catálogo)",
+          icono: "⏳",
+          alerta: datos.catalogo.saldoPendienteTotal > 0,
+        },
+      ]);
+      renderGridEstados(gridCatalogoEstados, datos.catalogo.porEstado);
+    }
 
     document.getElementById("contenedor-graficas-taller").style.display = "";
     echartsListo.then(() => renderGraficaTaller(datos.meses || []));
