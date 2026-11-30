@@ -318,11 +318,11 @@ function renderPedidosPorEstado(pedidos) {
 /* ===== 4) Productos por categoría (columnas doradas, esquinas redondeadas) ===== */
 function contarProductosPorCategoria(productos) {
   const conteo = {};
-  for (const t of TIPOS_PRODUCTO) conteo[t.valor] = 0;
-  for (const p of productos) {
-    if (conteo[p.tipo] !== undefined) conteo[p.tipo]++;
-  }
-  return TIPOS_PRODUCTO.map((t) => ({ etiqueta: t.etiqueta, valor: conteo[t.valor] }));
+  for (const p of productos) conteo[p.tipo] = (conteo[p.tipo] || 0) + 1;
+  return categoriasDeProductos(productos).map((tipo) => ({
+    etiqueta: etiquetaCategoriaAdmin(tipo),
+    valor: conteo[tipo] || 0,
+  }));
 }
 
 function renderProductosPorCategoria(productos) {

@@ -8,7 +8,7 @@ let subcategoriaActual = "";
 
 function tarjetaProductoHTML(producto) {
   const portada = (producto.imagenes && producto.imagenes[0]) || "";
-  const eyebrow = producto.subcategoria || NOMBRES_CATEGORIA[producto.tipo] || producto.tipo;
+  const eyebrow = producto.subcategoria || etiquetaCategoria(producto.tipo);
   return `
     <article class="tarjeta-producto">
       <a class="render" data-tipo="${producto.tipo}" href="producto.html?ref=${producto.referencia}">
@@ -65,7 +65,7 @@ function renderCatalogo() {
     return;
   }
 
-  const categorias = categoria === "todos" ? Object.keys(NOMBRES_CATEGORIA) : [categoria];
+  const categorias = categoria === "todos" ? listaCategorias() : [categoria];
 
   contenedor.innerHTML = categorias
     .map((cat) => {
@@ -73,7 +73,7 @@ function renderCatalogo() {
       if (items.length === 0) return "";
       return `
         <section class="seccion-categoria">
-          <h2 class="titulo-seccion">${NOMBRES_CATEGORIA[cat]}</h2>
+          <h2 class="titulo-seccion">${etiquetaCategoria(cat)}</h2>
           <div class="grid-productos">
             ${items.map(tarjetaProductoHTML).join("")}
           </div>
@@ -137,7 +137,7 @@ function aplicarFiltroDesdeUrl() {
   const params = new URLSearchParams(window.location.search);
   const categoria = params.get("categoria");
   const subcategoria = params.get("subcategoria");
-  if (!categoria || !NOMBRES_CATEGORIA[categoria]) return;
+  if (!categoria || !listaCategorias().includes(categoria)) return;
 
   const radioCategoria = [...document.querySelectorAll('input[name="filtro-categoria"]')].find(
     (el) => el.value === categoria

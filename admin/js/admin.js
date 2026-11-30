@@ -9,6 +9,21 @@ const TIPOS_PRODUCTO = [
   { valor: "pulseras", etiqueta: "Pulseras" },
 ];
 
+// Las fijas se guardan con clave ("anillos"); las creadas desde el
+// formulario de producto, con el nombre tal cual ("Tobilleras").
+function etiquetaCategoriaAdmin(tipo) {
+  return TIPOS_PRODUCTO.find((t) => t.valor === tipo)?.etiqueta || tipo;
+}
+
+// Fijas primero, en su orden; después las creadas, por nombre.
+function categoriasDeProductos(productos) {
+  const fijas = TIPOS_PRODUCTO.map((t) => t.valor);
+  const creadas = [...new Set(productos.map((p) => p.tipo))]
+    .filter((t) => t && !fijas.includes(t))
+    .sort((a, b) => a.localeCompare(b, "es"));
+  return [...fijas, ...creadas];
+}
+
 // Estados de una solicitud (Servicios 3D / Impresión STL de index.html), en el orden
 // del flujo. "descartada" va aparte: no es un paso, se sale del flujo.
 const ESTADOS_SOLICITUD = [

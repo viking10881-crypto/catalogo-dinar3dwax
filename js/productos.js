@@ -87,6 +87,24 @@ const configuracionLista = fetch("/api/configuracion")
  * filtros del catálogo (catalogo.js) como el menú desplegable de
  * "Categorías" de la barra de navegación (nav-categorias.js).
  */
+function etiquetaCategoria(tipo) {
+  return NOMBRES_CATEGORIA[tipo] || tipo;
+}
+
+/**
+ * Las 5 fijas siempre, en su orden; después las que se crearon desde el
+ * admin escribiendo una categoría nueva en un producto (se guardan con el
+ * nombre tal cual), por nombre. Una creada desaparece sola cuando ya no le
+ * queda ningún producto.
+ */
+function listaCategorias() {
+  const fijas = Object.keys(NOMBRES_CATEGORIA);
+  const creadas = [...new Set(PRODUCTOS.map((p) => p.tipo))]
+    .filter((t) => t && !fijas.includes(t))
+    .sort((a, b) => a.localeCompare(b, "es"));
+  return [...fijas, ...creadas];
+}
+
 function construirArbolCategorias() {
   const subcategoriasPorTipo = {};
   for (const p of PRODUCTOS) {
@@ -95,9 +113,9 @@ function construirArbolCategorias() {
     subcategoriasPorTipo[p.tipo].add(p.subcategoria);
   }
 
-  return Object.keys(NOMBRES_CATEGORIA).map((tipo) => ({
+  return listaCategorias().map((tipo) => ({
     tipo,
-    etiqueta: NOMBRES_CATEGORIA[tipo],
+    etiqueta: etiquetaCategoria(tipo),
     subcategorias: subcategoriasPorTipo[tipo] ? [...subcategoriasPorTipo[tipo]].sort() : [],
   }));
 }

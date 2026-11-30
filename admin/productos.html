@@ -71,7 +71,7 @@
   </main>
 </div>
 
-<script src="/admin/js/admin.js?v=5"></script>
+<script src="/admin/js/admin.js?v=6"></script>
 <script src="/admin/js/layout.js?v=5"></script>
 <script>
 let todosLosProductos = [];
@@ -82,7 +82,7 @@ function filaProductoHTML(p) {
     <tr>
       <td>${(p.imagenes && p.imagenes[0]) ? `<div class="miniatura-admin" style="width:44px;height:44px;"><img src="${p.imagenes[0]}" alt="${p.nombre}" onerror="this.parentElement.remove()"></div>` : ""}</td>
       <td>${p.referencia}</td>
-      <td><span class="badge-tipo">${p.tipo}</span></td>
+      <td><span class="badge-tipo">${escaparHtml(etiquetaCategoriaAdmin(p.tipo))}</span></td>
       <td>${p.nombre} ${p.modeloStl ? '<span class="badge-tipo" title="Tiene archivo STL">🧊 STL</span>' : ""}</td>
       <td>${p.peso} g</td>
       <td>${formatearPrecioAdmin(p.precioBase)}</td>
@@ -103,7 +103,7 @@ function productosFiltrados() {
     (p) =>
       p.referencia.toLowerCase().includes(termino) ||
       p.nombre.toLowerCase().includes(termino) ||
-      p.tipo.toLowerCase().includes(termino)
+      etiquetaCategoriaAdmin(p.tipo).toLowerCase().includes(termino)
   );
 }
 

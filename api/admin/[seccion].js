@@ -15,6 +15,8 @@ import {
   crearProducto,
   actualizarProducto,
   eliminarProducto,
+  normalizarCategoria,
+  pedidosPendientesConReferencia,
 } from "../../lib/productos.js";
 import { validarProducto } from "../../lib/validarProducto.js";
 import {
@@ -284,7 +286,7 @@ async function manejarProductos(req, res) {
           return;
         }
 
-        await crearProducto(datos);
+        await crearProducto(await normalizarCategoria(datos));
         res.status(201).json({ ok: true, referencia: datos.referencia });
       } catch (err) {
         console.error("Error creando producto:", err);
@@ -322,15 +324,37 @@ async function manejarProductos(req, res) {
         return;
       }
 
-      const { datos, errores } = validarProducto(req.body || {}, { exigirReferencia: false });
+      // Sin referencia en el cuerpo (un admin con la página vieja en caché) se conserva la actual.
+      const { datos, errores } = validarProducto(
+        { referencia, ...(req.body || {}) },
+        { referenciaActual: referencia }
+      );
       if (errores.length > 0) {
         res.status(400).json({ error: errores.join(". ") });
         return;
       }
 
-      await actualizarProducto(referencia, datos);
-      res.status(200).json({ ok: true });
+      if (datos.referencia !== referencia) {
+        if (await obtenerProducto(datos.referencia)) {
+          res.status(409).json({ error: `Ya existe un producto con la referencia ${datos.referencia}` });
+          return;
+        }
+        const pendientes = await pedidosPendientesConReferencia(referencia);
+        if (pendientes.length > 0) {
+          res.status(409).json({
+            error: `No se puede cambiar la referencia: ${referencia} está en ${pendientes.length === 1 ? "el pedido" : "los pedidos"} ${pendientes.join(", ")}, que aún no se ${pendientes.length === 1 ? "envió" : "enviaron"} al taller. Cámbiala después de aprobar o rechazar ${pendientes.length === 1 ? "ese pedido" : "esos pedidos"}.`,
+          });
+          return;
+        }
+      }
+
+      await actualizarProducto(referencia, await normalizarCategoria(datos));
+      res.status(200).json({ ok: true, referencia: datos.referencia });
     } catch (err) {
+      if (err?.code === "23505") {
+        res.status(409).json({ error: "Ya existe un producto con esa referencia" });
+        return;
+      }
       console.error("Error actualizando producto:", err);
       res.status(500).json({ error: "No se pudo actualizar el producto" });
     }

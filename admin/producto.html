@@ -30,17 +30,18 @@
 
   <form id="form-producto" class="formulario-datos">
     <label for="referencia">Referencia</label>
-    <input type="text" id="referencia" placeholder="Ej: AN-052" required>
+    <input type="text" id="referencia" placeholder="Ej: AN-052" maxlength="30" required>
+    <p id="ayuda-referencia" hidden style="color:var(--gris); font-size:0.78rem; margin:4px 0 0;">
+      Puedes corregirla. Ojo: los enlaces que ya hayas compartido con la referencia anterior dejarán de abrir este producto.
+    </p>
 
     <label for="tipo">Categoría</label>
-    <select id="tipo" required>
-      <option value="">Selecciona una categoría</option>
-      <option value="anillos">Anillos</option>
-      <option value="dijes">Dijes</option>
-      <option value="aretes">Aretes</option>
-      <option value="cadenas">Cadenas</option>
-      <option value="pulseras">Pulseras</option>
-    </select>
+    <input type="text" id="tipo" list="lista-categorias" maxlength="40" required autocomplete="off"
+      placeholder="Elige una o escribe una nueva, ej: Tobilleras">
+    <datalist id="lista-categorias"></datalist>
+    <p style="color:var(--gris); font-size:0.78rem; margin:4px 0 0;">
+      Si escribes una categoría nueva, aparece en el catálogo público al guardar este producto.
+    </p>
 
     <label for="subcategoria">Subcategoría (opcional)</label>
     <input type="text" id="subcategoria" list="lista-subcategorias" placeholder="Ej: Solitarios, Argollas Matrimonio...">
@@ -97,7 +98,7 @@
   </main>
 </div>
 
-<script src="/admin/js/admin.js?v=5"></script>
+<script src="/admin/js/admin.js?v=6"></script>
 <script src="/admin/js/layout.js?v=5"></script>
 <script>
 const ETIQUETAS_MEDIDA = [
@@ -392,19 +393,41 @@ document.getElementById("archivo-stl").addEventListener("change", async (e) => {
   }
 });
 
+let productosParaSugerencias = [];
+
+// El campo de categoría muestra el nombre ("Anillos"); el servidor lo
+// vuelve a la clave guardada ("anillos"), ver normalizarCategoria.
+function tipoDelCampoCategoria() {
+  const escrito = document.getElementById("tipo").value.trim().toLowerCase();
+  return TIPOS_PRODUCTO.find((t) => t.etiqueta.toLowerCase() === escrito)?.valor || escrito;
+}
+
+function pintarSugerenciasSubcategoria() {
+  const tipo = tipoDelCampoCategoria();
+  const deLaCategoria = productosParaSugerencias.filter((p) => p.tipo.toLowerCase() === tipo);
+  // Sin categoría reconocida se sugieren todas, como antes.
+  const origen = deLaCategoria.length ? deLaCategoria : productosParaSugerencias;
+  const subcategorias = [...new Set(origen.map((p) => p.subcategoria).filter(Boolean))].sort();
+  document.getElementById("lista-subcategorias").innerHTML = subcategorias
+    .map((s) => `<option value="${escaparHtml(s)}">`)
+    .join("");
+}
+
 async function cargarSugerenciasSubcategoria() {
   try {
     const r = await fetch("/api/admin/productos");
     if (!r.ok) return;
-    const productos = await r.json();
-    const subcategorias = [...new Set(productos.map((p) => p.subcategoria).filter(Boolean))].sort();
-    document.getElementById("lista-subcategorias").innerHTML = subcategorias
-      .map((s) => `<option value="${s}">`)
+    productosParaSugerencias = await r.json();
+    document.getElementById("lista-categorias").innerHTML = categoriasDeProductos(productosParaSugerencias)
+      .map((t) => `<option value="${escaparHtml(etiquetaCategoriaAdmin(t))}">`)
       .join("");
+    pintarSugerenciasSubcategoria();
   } catch (err) {
-    // No es crítico: el campo sigue funcionando como texto libre sin sugerencias.
+    // No es crítico: los campos siguen funcionando como texto libre sin sugerencias.
   }
 }
+
+document.getElementById("tipo").addEventListener("input", pintarSugerenciasSubcategoria);
 
 const params = new URLSearchParams(window.location.search);
 const referenciaEdicion = params.get("ref");
@@ -412,7 +435,7 @@ const referenciaEdicion = params.get("ref");
 async function cargarProductoParaEditar() {
   document.getElementById("titulo-formulario").textContent = `Editar ${referenciaEdicion}`;
   document.getElementById("referencia").value = referenciaEdicion;
-  document.getElementById("referencia").disabled = true;
+  document.getElementById("ayuda-referencia").hidden = false;
 
   const r = await fetch(`/api/admin/productos?referencia=${encodeURIComponent(referenciaEdicion)}`);
   if (r.status === 401) {
@@ -426,7 +449,8 @@ async function cargarProductoParaEditar() {
   }
   const p = await r.json();
 
-  document.getElementById("tipo").value = p.tipo;
+  document.getElementById("tipo").value = etiquetaCategoriaAdmin(p.tipo);
+  pintarSugerenciasSubcategoria();
   document.getElementById("subcategoria").value = p.subcategoria || "";
   document.getElementById("nombre").value = p.nombre;
   document.getElementById("descripcion").value = p.descripcion || "";
