@@ -16,7 +16,7 @@
  * no se toca.
  *
  * Nunca modifica ni borra registros existentes. Un colaborador que no exista
- * se crea con rol "Por confirmar" (el Excel no dice cuál es).
+ * se crea con rol "Otro" (el Excel no dice cuál es).
  */
 import { readFileSync } from "node:fs";
 import { getSql } from "../lib/db.js";
@@ -81,7 +81,7 @@ for (const m of datos.materiales) {
   if (aplicar) {
     await sql`
       INSERT INTO materiales (nombre, cantidad, unidad, costo_total, proveedor, fecha, notas, es_cera, medio_pago)
-      VALUES (${m.nombre}, 0, ${m.esCera ? "g" : "und"}, ${m.costoTotal}, ${m.proveedor || ""}, ${m.fecha}::date,
+      VALUES (${m.nombre}, 0, ${m.esCera ? "g" : "unidad"}, ${m.costoTotal}, ${m.proveedor || ""}, ${m.fecha}::date,
               ${"Cantidad sin dato (importado del Excel) " + marca(m.ref)}, ${!!m.esCera}, ${m.medioPago})
     `;
   }
@@ -109,10 +109,10 @@ for (const p of datos.pagosColaboradores) {
       continue;
     }
   } else {
-    resumen.nuevos.push(`Colaborador nuevo: ${p.colaborador} (rol "Por confirmar")`);
+    resumen.nuevos.push(`Colaborador nuevo: ${p.colaborador} (rol "Otro")`);
     if (aplicar) {
       const [nuevo] = await sql`
-        INSERT INTO trabajadores (nombre, rol, notas) VALUES (${p.colaborador}, 'Por confirmar', 'Creado al importar el Excel de gastos: falta confirmar rol y datos')
+        INSERT INTO trabajadores (nombre, rol, notas) VALUES (${p.colaborador}, 'Otro', 'Creado al importar el Excel de gastos: falta confirmar rol y datos')
         RETURNING id
       `;
       trabajadorId = nuevo.id;
