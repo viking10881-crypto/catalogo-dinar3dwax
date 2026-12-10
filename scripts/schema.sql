@@ -152,3 +152,35 @@ ALTER TABLE solicitudes_diseno ADD COLUMN IF NOT EXISTS actualizado_en TIMESTAMP
 -- cuántas piezas en cera pide de ese archivo.
 ALTER TABLE solicitudes_diseno ADD COLUMN IF NOT EXISTS tipo_solicitud TEXT NOT NULL DEFAULT 'diseno';
 ALTER TABLE solicitudes_diseno ADD COLUMN IF NOT EXISTS cantidad INTEGER NOT NULL DEFAULT 1;
+
+-- Gastos operativos (arriendo, servicios, caja menor...), sección Gastos del
+-- admin. Tres estados: 'pagado' (salió el dinero: cuenta en flujo de caja
+-- por fecha_pago y en rentabilidad por fecha), 'por_pagar' (solo
+-- rentabilidad) y 'pendiente' (falta un dato o confirmar: no cuenta en
+-- ninguno). origen_ref marca lo importado del Excel para no duplicarlo.
+CREATE TABLE IF NOT EXISTS gastos (
+  id SERIAL PRIMARY KEY,
+  fecha DATE,
+  descripcion TEXT NOT NULL,
+  monto NUMERIC(12, 2) NOT NULL CHECK (monto > 0),
+  tipo TEXT NOT NULL CHECK (tipo IN ('fijo', 'caja_menor', 'otro')),
+  categoria TEXT NOT NULL,
+  estado TEXT NOT NULL DEFAULT 'pagado' CHECK (estado IN ('pagado', 'por_pagar', 'pendiente')),
+  fecha_pago DATE,
+  medio_pago TEXT NOT NULL DEFAULT 'sin_dato'
+    CHECK (medio_pago IN ('efectivo', 'transferencia', 'consignacion', 'tarjeta', 'sin_dato')),
+  establecimiento TEXT NOT NULL DEFAULT '',
+  notas TEXT NOT NULL DEFAULT '',
+  origen_ref TEXT UNIQUE,
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (estado = 'pendiente' OR fecha IS NOT NULL),
+  CHECK (estado <> 'pagado' OR fecha_pago IS NOT NULL)
+);
+
+-- Materiales: es_cera separa la compra de cera (sale de caja pero no es
+-- costo hasta que se imprime, ver lib/finanzas.js) del resto de insumos.
+-- medio_pago, para el flujo de caja y la futura Caja.
+ALTER TABLE materiales ADD COLUMN IF NOT EXISTS es_cera BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE materiales ADD COLUMN IF NOT EXISTS medio_pago TEXT NOT NULL DEFAULT 'sin_dato'
+  CHECK (medio_pago IN ('efectivo', 'transferencia', 'consignacion', 'tarjeta', 'sin_dato'));

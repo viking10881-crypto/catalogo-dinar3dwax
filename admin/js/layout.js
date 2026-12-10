@@ -15,6 +15,7 @@ const SECCIONES_ADMIN = [
   { id: "colaboradores", etiqueta: "🧑‍🤝‍🧑 Colaboradores", href: "/admin/colaboradores.html" },
   { id: "materiales", etiqueta: "🧱 Materiales", href: "/admin/materiales.html" },
   { id: "pagos", etiqueta: "💵 Pagos", href: "/admin/pagos.html" },
+  { id: "gastos", etiqueta: "💸 Gastos", href: "/admin/gastos.html" },
   { id: "configuracion", etiqueta: "⚙️ Configuración", href: "/admin/configuracion.html" },
 ];
 

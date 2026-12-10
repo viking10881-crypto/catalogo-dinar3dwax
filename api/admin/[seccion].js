@@ -57,6 +57,16 @@ import {
   eliminarSolicitudDiseno,
   validarCambioSolicitud,
 } from "../../lib/solicitudesDiseno.js";
+import {
+  listarGastos,
+  obtenerGasto,
+  crearGasto,
+  actualizarGasto,
+  eliminarGasto,
+  validarGasto,
+  MEDIOS_PAGO,
+} from "../../lib/gastos.js";
+import { validarRango, cargarMovimientosAdmin, calcularFinanzas } from "../../lib/finanzas.js";
 
 /**
  * Router único para /api/admin/:seccion. Vercel Hobby limita a 12
@@ -575,9 +585,10 @@ function validarMaterialBody(body) {
   datos.nombre = String(body.nombre || "").trim();
   if (!datos.nombre) errores.push("El nombre del material es obligatorio");
 
+  // 0 = cantidad sin dato (compras importadas del Excel que no la traían).
   datos.cantidad = Number(body.cantidad);
-  if (!Number.isFinite(datos.cantidad) || datos.cantidad <= 0) {
-    errores.push("La cantidad debe ser un número mayor a 0");
+  if (!Number.isFinite(datos.cantidad) || datos.cantidad < 0) {
+    errores.push("La cantidad debe ser un número mayor o igual a 0");
   }
 
   datos.unidad = String(body.unidad || "g").trim();
@@ -590,6 +601,11 @@ function validarMaterialBody(body) {
   datos.proveedor = String(body.proveedor || "").trim();
   datos.fecha = String(body.fecha || "").trim() || new Date().toISOString().slice(0, 10);
   datos.notas = String(body.notas || "").trim();
+
+  // Un admin con la página vieja en caché no manda estos campos: no se los borra.
+  datos.esCera = body.esCera === undefined ? null : body.esCera === true;
+  datos.medioPago = body.medioPago === undefined ? null : String(body.medioPago);
+  if (datos.medioPago !== null && !MEDIOS_PAGO.includes(datos.medioPago)) errores.push("Medio de pago inválido");
 
   return { datos, errores };
 }
@@ -617,7 +633,11 @@ async function manejarMateriales(req, res) {
           res.status(400).json({ error: errores.join(". ") });
           return;
         }
-        const id = await crearMaterial(datos);
+        const id = await crearMaterial({
+          ...datos,
+          esCera: datos.esCera ?? false,
+          medioPago: datos.medioPago ?? "sin_dato",
+        });
         res.status(201).json({ ok: true, id });
       } catch (err) {
         console.error("Error creando registro de material:", err);
@@ -644,7 +664,11 @@ async function manejarMateriales(req, res) {
         res.status(400).json({ error: errores.join(". ") });
         return;
       }
-      await actualizarMaterial(id, datos);
+      await actualizarMaterial(id, {
+        ...datos,
+        esCera: datos.esCera ?? existente.esCera,
+        medioPago: datos.medioPago ?? existente.medioPago,
+      });
       res.status(200).json({ ok: true });
     } catch (err) {
       console.error("Error actualizando registro de material:", err);
@@ -836,6 +860,112 @@ async function manejarEstadisticasTaller(req, res) {
   }
 }
 
+async function manejarGastos(req, res) {
+  if (!requiereAdmin(req, res)) return;
+
+  const idQuery = req.query.id;
+
+  try {
+    if (!idQuery) {
+      if (req.method === "GET") {
+        res.status(200).json(await listarGastos());
+        return;
+      }
+      if (req.method === "POST") {
+        const { datos, errores } = validarGasto(req.body || {});
+        if (errores.length > 0) {
+          res.status(400).json({ error: errores.join(". ") });
+          return;
+        }
+        res.status(201).json({ ok: true, id: await crearGasto(datos) });
+        return;
+      }
+      res.status(405).json({ error: "Método no permitido" });
+      return;
+    }
+
+    const id = Number(idQuery);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: "Id inválido" });
+      return;
+    }
+    const existente = await obtenerGasto(id);
+    if (!existente) {
+      res.status(404).json({ error: "Gasto no encontrado" });
+      return;
+    }
+
+    if (req.method === "GET") {
+      res.status(200).json(existente);
+      return;
+    }
+    if (req.method === "PUT") {
+      const { datos, errores } = validarGasto(req.body || {});
+      if (errores.length > 0) {
+        res.status(400).json({ error: errores.join(". ") });
+        return;
+      }
+      await actualizarGasto(id, datos);
+      res.status(200).json({ ok: true });
+      return;
+    }
+    if (req.method === "DELETE") {
+      await eliminarGasto(id);
+      res.status(200).json({ ok: true });
+      return;
+    }
+    res.status(405).json({ error: "Método no permitido" });
+  } catch (err) {
+    console.error("Error gestionando gastos:", err);
+    res.status(500).json({ error: "No se pudo completar la acción sobre el gasto" });
+  }
+}
+
+/**
+ * Flujo de caja y rentabilidad (ver lib/finanzas.js). Ventas, cera y cobros
+ * vienen del taller (por día, en el rango pedido); lo demás de este admin.
+ * Si el taller no responde se devuelve igual lo de aquí, marcado con
+ * tallerDisponible: false, para que el dashboard avise en vez de fallar.
+ */
+async function manejarFinanzas(req, res) {
+  if (!requiereAdmin(req, res)) return;
+  if (req.method !== "GET") {
+    res.status(405).json({ error: "Método no permitido" });
+    return;
+  }
+  const { desde, hasta } = req.query;
+  const errorRango = validarRango(desde, hasta);
+  if (errorRango) {
+    res.status(400).json({ error: errorRango });
+    return;
+  }
+
+  let taller = null;
+  let errorTaller = null;
+  if (process.env.DINAR3DWAX_API_URL && process.env.CATALOGO_INTEGRACION_SECRET) {
+    try {
+      const url = `${process.env.DINAR3DWAX_API_URL}/api/estadisticas-externas?desde=${desde}&hasta=${hasta}`;
+      const respuesta = await fetch(url, { headers: { "x-integracion-secret": process.env.CATALOGO_INTEGRACION_SECRET } });
+      const datos = await respuesta.json().catch(() => ({}));
+      if (respuesta.ok && datos.finanzas) taller = datos.finanzas;
+      else errorTaller = datos.error || "El taller todavía no envía las cifras por rango de fechas";
+    } catch (err) {
+      console.error("Error obteniendo finanzas del taller:", err);
+      errorTaller = "No se pudo contactar al taller (dinar-3dwax)";
+    }
+  } else {
+    errorTaller = "La integración con el taller no está configurada";
+  }
+
+  try {
+    const admin = await cargarMovimientosAdmin(desde, hasta);
+    res.status(200).json({ ...calcularFinanzas({ desde, hasta, admin, taller }), errorTaller });
+  } catch (err) {
+    console.error("Error calculando finanzas:", err);
+    res.status(500).json({ error: "No se pudieron calcular las finanzas" });
+  }
+}
+
 /**
  * Envío del comprobante por correo: es una acción puntual que el admin
  * dispara a mano desde el comprobante (no automática al crear el pago),
@@ -980,6 +1110,10 @@ export default async function handler(req, res) {
       return manejarEnviarComprobante(req, res);
     case "solicitudes":
       return manejarSolicitudes(req, res);
+    case "gastos":
+      return manejarGastos(req, res);
+    case "finanzas":
+      return manejarFinanzas(req, res);
     default:
       res.status(404).json({ error: "No encontrado" });
   }

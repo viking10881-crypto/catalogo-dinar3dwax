@@ -149,6 +149,81 @@
       </div>
     </div>
 
+    <!-- Flujo de caja y rentabilidad: calculados en el servidor
+         (/api/admin/finanzas, lib/finanzas.js) juntando taller, Materiales,
+         Colaboradores y Gastos sin contar nada dos veces. Ver
+         /admin/js/finanzas.js. -->
+    <div class="cabecera-consumo" id="seccion-finanzas">
+      <div>
+        <h2 class="titulo-seccion" style="font-size:0.95rem; margin-bottom:4px;">Finanzas: flujo de caja y rentabilidad</h2>
+        <p style="color:var(--gris); margin:0 0 12px;">Flujo de caja = dinero que entró menos el que salió. Rentabilidad = lo vendido menos lo que costó producirlo y los gastos del período.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+        <div class="filtro-rango" id="filtro-periodo-finanzas" role="group" aria-label="Período de finanzas">
+          <button type="button" data-periodo="hoy">Hoy</button>
+          <button type="button" data-periodo="semana">Esta semana</button>
+          <button type="button" data-periodo="mes" class="activo">Este mes</button>
+          <button type="button" data-periodo="mes-anterior">Mes anterior</button>
+          <button type="button" data-periodo="rango">Rango…</button>
+        </div>
+        <div id="rango-finanzas" class="oculto" style="display:flex; gap:6px; align-items:center; margin-bottom:12px;">
+          <input type="date" id="finanzas-desde" aria-label="Desde">
+          <span style="color:var(--gris);">a</span>
+          <input type="date" id="finanzas-hasta" aria-label="Hasta">
+          <button type="button" id="btn-aplicar-rango" class="btn btn-borde">Ver</button>
+        </div>
+      </div>
+    </div>
+    <p id="finanzas-mensaje" class="mensaje-admin"></p>
+    <div id="finanzas-avisos" style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;"></div>
+    <p style="font-weight:600; margin:0 0 8px;">💰 Flujo de caja <span id="finanzas-rango-texto" style="font-weight:400; color:var(--gris);"></span></p>
+    <div id="grid-finanzas-flujo" class="grid-stats"></div>
+    <p style="font-weight:600; margin:18px 0 8px;">📊 Rentabilidad</p>
+    <div id="grid-finanzas-rentabilidad" class="grid-stats"></div>
+
+    <div class="grid-graficas fila-ancha" id="contenedor-graficas-finanzas" style="display:none; margin-top:20px;">
+      <div class="tarjeta-grafica">
+        <div class="tarjeta-grafica-cabecera">
+          <span class="icono-grafica">💰</span>
+          <div>
+            <p class="titulo-grafica">Flujo de caja</p>
+            <p class="subtitulo-grafica" id="subtitulo-finanzas-flujo"></p>
+          </div>
+        </div>
+        <div id="grafica-finanzas-flujo" class="lienzo-grafica"></div>
+      </div>
+      <div class="tarjeta-grafica">
+        <div class="tarjeta-grafica-cabecera">
+          <span class="icono-grafica">📊</span>
+          <div>
+            <p class="titulo-grafica">Utilidad</p>
+            <p class="subtitulo-grafica" id="subtitulo-finanzas-utilidad"></p>
+          </div>
+        </div>
+        <div id="grafica-finanzas-utilidad" class="lienzo-grafica"></div>
+      </div>
+      <div class="tarjeta-grafica">
+        <div class="tarjeta-grafica-cabecera">
+          <span class="icono-grafica">💸</span>
+          <div>
+            <p class="titulo-grafica">Gastos por categoría</p>
+            <p class="subtitulo-grafica" id="subtitulo-finanzas-categorias"></p>
+          </div>
+        </div>
+        <div id="grafica-finanzas-categorias" class="lienzo-grafica"></div>
+      </div>
+      <div class="tarjeta-grafica">
+        <div class="tarjeta-grafica-cabecera">
+          <span class="icono-grafica">👥</span>
+          <div>
+            <p class="titulo-grafica">Pagos por colaborador</p>
+            <p class="subtitulo-grafica">En el período</p>
+          </div>
+        </div>
+        <div id="grafica-finanzas-colaboradores" class="lienzo-grafica"></div>
+      </div>
+    </div>
+
     <!-- Consumo de cera y ganancia salen del taller (series por día, semana
          y mes de /api/admin/estadisticas-taller); los gastos suman además
          Materiales y Pagos a colaboradores de este admin. Ver
@@ -156,7 +231,7 @@
     <div class="cabecera-consumo">
       <div>
         <h2 class="titulo-seccion" style="font-size:0.95rem; margin-bottom:4px;">Cera, ganancias y gastos</h2>
-        <p style="color:var(--gris); margin:0 0 12px;">Cera usada al imprimir y ganancia del taller; gastos = materiales + pagos a colaboradores + costo de la cera.</p>
+        <p style="color:var(--gris); margin:0 0 12px;">Cera usada al imprimir y ganancia del taller; gastos = materiales (sin la compra de cera) + colaboradores + gastos del negocio + costo de la cera usada.</p>
       </div>
       <div class="filtro-rango" id="filtro-periodo-consumo" role="group" aria-label="Período">
         <button type="button" data-periodo="dia">Por día</button>
@@ -229,9 +304,10 @@
 window.echartsListo = new Promise((resolver) => { window.__echartsCargado = resolver; });
 </script>
 <script async src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js" onload="__echartsCargado()" onerror="__echartsCargado()"></script>
-<script src="/admin/js/admin.js?v=6"></script>
-<script src="/admin/js/layout.js?v=5"></script>
-<script src="/admin/js/graficas.js?v=6"></script>
+<script src="/admin/js/admin.js?v=7"></script>
+<script src="/admin/js/layout.js?v=7"></script>
+<script src="/admin/js/graficas.js?v=7"></script>
+<script src="/admin/js/finanzas.js?v=4"></script>
 <script>
 async function cargarStats() {
   const grid = document.getElementById("grid-stats");
@@ -377,19 +453,21 @@ async function cargarStatsTaller() {
   }
 }
 
-// Gastos registrados en este admin (Materiales y Pagos a colaboradores),
+// Gastos registrados en este admin (Materiales, Pagos a colaboradores y Gastos),
 // para sumarlos por semana y mes con el costo de cera del taller. Se piden
 // en paralelo con todo lo demás; si fallan, la sección muestra sin gastos.
 const gastosListos = Promise.all([
   fetch("/api/admin/materiales").then((r) => (r.ok ? r.json() : [])),
   fetch("/api/admin/pagos").then((r) => (r.ok ? r.json() : [])),
+  fetch("/api/admin/gastos").then((r) => (r.ok ? r.json() : [])),
 ])
-  .then(([materiales, pagos]) => ({ materiales, pagos, ok: true }))
-  .catch(() => ({ materiales: [], pagos: [], ok: false }));
+  .then(([materiales, pagos, gastos]) => ({ materiales, pagos, gastos, ok: true }))
+  .catch(() => ({ materiales: [], pagos: [], gastos: [], ok: false }));
 
 renderAdminSidebar("inicio");
 cargarStats();
 cargarStatsTaller();
+iniciarFinanzas();
 </script>
 </body>
 </html>

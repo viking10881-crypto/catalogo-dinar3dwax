@@ -578,6 +578,7 @@ const COLOR_ROJO_GRAFICA = "#d03b3b";
 const COLOR_GASTO_MATERIALES = "#8c7346";
 const COLOR_GASTO_COLABORADORES = "#d9bd76";
 const COLOR_GASTO_CERA = "#b8963e";
+const COLOR_GASTO_NEGOCIO = "#5b4a2e";
 let datosConsumo = null;
 let periodoConsumo = "semana";
 
@@ -590,17 +591,21 @@ function lunesDeFecha(claveDia) {
 
 /** Gastos del admin agrupados en el período ("semana" o "mes"). Las fechas
  * de Materiales/Pagos son DATE: la API las manda como timestamp, se usa
- * solo la parte de fecha. */
+ * solo la parte de fecha. Las compras marcadas "Es cera" no se suman aquí:
+ * la cera ya entra como "Costo de cera" cuando se imprime (si no, se
+ * contaría dos veces). Del módulo Gastos cuentan los 'pagado' y
+ * 'por_pagar' por la fecha del gasto; los 'pendiente' no. */
 function agruparGastosAdmin(gastos, periodo) {
   const cubos = {};
   const sumar = (fecha, campo, valor) => {
     const dia = String(fecha).slice(0, 10);
     const clave = periodo === "mes" ? dia.slice(0, 7) : lunesDeFecha(dia);
-    cubos[clave] = cubos[clave] || { materiales: 0, colaboradores: 0 };
+    cubos[clave] = cubos[clave] || { materiales: 0, colaboradores: 0, negocio: 0 };
     cubos[clave][campo] += Number(valor) || 0;
   };
-  for (const m of gastos.materiales || []) sumar(m.fecha, "materiales", m.costoTotal);
+  for (const m of gastos.materiales || []) if (!m.esCera) sumar(m.fecha, "materiales", m.costoTotal);
   for (const p of gastos.pagos || []) sumar(p.fecha, "colaboradores", p.monto);
+  for (const g of gastos.gastos || []) if (g.fecha && g.estado !== "pendiente") sumar(g.fecha, "negocio", g.monto);
   return cubos;
 }
 
@@ -623,7 +628,7 @@ function renderConsumoYGastos(series, gastos) {
   }
   datosConsumo = { series, gastos };
   if (!gastos.ok) {
-    mensaje.textContent = "No se pudieron cargar Materiales/Pagos: los gastos muestran solo el costo de la cera.";
+    mensaje.textContent = "No se pudieron cargar Materiales, Pagos o Gastos: los gastos muestran solo el costo de la cera.";
     mensaje.className = "mensaje-admin error";
   }
   if (!renderConsumoYGastos.filtroConectado) {
@@ -655,11 +660,12 @@ function dibujarConsumo() {
   const cubosGastos = conGastos ? agruparGastosAdmin(datosConsumo.gastos, periodo) : {};
   const materiales = puntos.map((p) => Math.round(cubosGastos[p.clave]?.materiales || 0));
   const colaboradores = puntos.map((p) => Math.round(cubosGastos[p.clave]?.colaboradores || 0));
+  const negocio = puntos.map((p) => Math.round(cubosGastos[p.clave]?.negocio || 0));
   const costoCera = puntos.map((p) => Math.round(p.costoCera || 0));
 
   const ultimo = puntos[puntos.length - 1] || { ceraGramos: 0, ganancia: 0 };
   const i = puntos.length - 1;
-  const gastoActual = conGastos ? materiales[i] + colaboradores[i] + costoCera[i] : null;
+  const gastoActual = conGastos ? materiales[i] + colaboradores[i] + negocio[i] + costoCera[i] : null;
   const tarjetas = [
     { valor: formatearGramos(ultimo.ceraGramos), etiqueta: `Cera usada · ${actual.toLowerCase()}`, icono: "🕯️" },
     { valor: formatearDinero(ultimo.ganancia), etiqueta: `Ganancia · ${actual.toLowerCase()}`, icono: "📈", alerta: ultimo.ganancia < 0 },
@@ -728,13 +734,14 @@ function dibujarConsumo() {
       gastosChart.setOption(
         {
           tooltip: { ...tooltipBase(), trigger: "axis", valueFormatter: (v) => formatearDinero(v) },
-          legend: { data: ["Materiales", "Colaboradores", "Costo de cera"], top: 0, textStyle: EJE_TEXTO },
+          legend: { data: ["Materiales", "Colaboradores", "Gastos del negocio", "Costo de cera"], top: 0, textStyle: EJE_TEXTO },
           grid: { ...grilla, top: 36 },
           xAxis: ejeX,
           yAxis: { type: "value", axisLabel: { ...EJE_TEXTO, formatter: (v) => v.toLocaleString("es-CO") }, splitLine: LINEA_GRILLA },
           series: [
             apilada("Materiales", materiales, COLOR_GASTO_MATERIALES),
             apilada("Colaboradores", colaboradores, COLOR_GASTO_COLABORADORES),
+            apilada("Gastos del negocio", negocio, COLOR_GASTO_NEGOCIO),
             apilada("Costo de cera", costoCera, COLOR_GASTO_CERA),
           ],
         },

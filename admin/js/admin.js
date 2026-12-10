@@ -9,6 +9,24 @@ const TIPOS_PRODUCTO = [
   { valor: "pulseras", etiqueta: "Pulseras" },
 ];
 
+// Medio de pago de Gastos y Materiales (mismos valores que el CHECK de la
+// base). "sin_dato" = no se sabe todavía: queda "por verificar".
+const MEDIOS_PAGO_ADMIN = [
+  { valor: "efectivo", etiqueta: "Efectivo" },
+  { valor: "transferencia", etiqueta: "Transferencia" },
+  { valor: "consignacion", etiqueta: "Consignación" },
+  { valor: "tarjeta", etiqueta: "Tarjeta" },
+  { valor: "sin_dato", etiqueta: "Sin dato (por verificar)" },
+];
+
+function etiquetaMedioPago(valor) {
+  return MEDIOS_PAGO_ADMIN.find((m) => m.valor === valor)?.etiqueta || "Sin dato (por verificar)";
+}
+
+function opcionesMedioPagoHTML() {
+  return MEDIOS_PAGO_ADMIN.map((m) => `<option value="${m.valor}">${m.etiqueta}</option>`).join("");
+}
+
 // Las fijas se guardan con clave ("anillos"); las creadas desde el
 // formulario de producto, con el nombre tal cual ("Tobilleras").
 function etiquetaCategoriaAdmin(tipo) {

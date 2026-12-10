@@ -29,6 +29,7 @@
     </div>
     <p style="color:var(--gris); font-size:0.85rem; margin-top:-6px;">
       Registro de compras/consumo de materiales (cera, oro, etc.) para llevar el control de costos.
+      Marca "Es cera" en las compras de cera: su costo se cuenta cuando se imprime, no al comprarla.
     </p>
 
     <form id="form-material" class="formulario-datos oculto" style="max-width:480px; margin-bottom:24px;">
@@ -39,7 +40,7 @@
       <div style="display:grid; grid-template-columns:2fr 1fr; gap:12px;">
         <div>
           <label for="material-cantidad">Cantidad</label>
-          <input type="number" id="material-cantidad" min="0.01" step="0.01" required>
+          <input type="number" id="material-cantidad" min="0" step="0.01" required>
         </div>
         <div>
           <label for="material-unidad">Unidad</label>
@@ -53,6 +54,13 @@
 
       <label for="material-costo" style="margin-top:14px;">Costo total</label>
       <input type="number" id="material-costo" min="0" step="100" required>
+
+      <label style="margin-top:14px; display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <input type="checkbox" id="material-es-cera" style="width:auto;"> Es cera
+      </label>
+
+      <label for="material-medio" style="margin-top:14px;">Medio de pago</label>
+      <select id="material-medio"></select>
 
       <label for="material-proveedor" style="margin-top:14px;">Proveedor</label>
       <input type="text" id="material-proveedor" placeholder="Opcional">
@@ -78,6 +86,7 @@
             <th>Material</th>
             <th>Cantidad</th>
             <th>Costo total</th>
+            <th>Medio de pago</th>
             <th>Proveedor</th>
             <th>Acciones</th>
           </tr>
@@ -89,8 +98,8 @@
   </main>
 </div>
 
-<script src="/admin/js/admin.js?v=6"></script>
-<script src="/admin/js/layout.js?v=5"></script>
+<script src="/admin/js/admin.js?v=7"></script>
+<script src="/admin/js/layout.js?v=7"></script>
 <script>
 let todosLosMateriales = [];
 
@@ -105,9 +114,10 @@ function filaMaterialHTML(m) {
   return `
     <tr>
       <td>${formatearFechaCorta(m.fecha)}</td>
-      <td>${escaparHtml(m.nombre)}</td>
-      <td>${m.cantidad} ${escaparHtml(m.unidad)}</td>
+      <td>${escaparHtml(m.nombre)} ${m.esCera ? '<span class="badge-tipo">Cera</span>' : ""}</td>
+      <td>${m.cantidad > 0 ? `${m.cantidad} ${escaparHtml(m.unidad)}` : '<span style="color:var(--gris);">Sin dato</span>'}</td>
       <td>${formatearPrecioAdmin(m.costoTotal)}</td>
+      <td>${m.medioPago === "sin_dato" ? '<span style="color:var(--gris);">Por verificar</span>' : escaparHtml(etiquetaMedioPago(m.medioPago))}</td>
       <td>${escaparHtml(m.proveedor) || "—"}</td>
       <td>
         <div class="acciones-fila">
@@ -122,7 +132,7 @@ function filaMaterialHTML(m) {
 function renderizarTabla() {
   const cuerpo = document.getElementById("cuerpo-tabla-materiales");
   if (todosLosMateriales.length === 0) {
-    cuerpo.innerHTML = `<tr><td colspan="6" class="tabla-vacia">Todavía no hay materiales registrados.</td></tr>`;
+    cuerpo.innerHTML = `<tr><td colspan="7" class="tabla-vacia">Todavía no hay materiales registrados.</td></tr>`;
     return;
   }
   cuerpo.innerHTML = todosLosMateriales.map(filaMaterialHTML).join("");
@@ -157,6 +167,8 @@ function mostrarFormulario(material) {
   document.getElementById("material-proveedor").value = material ? material.proveedor : "";
   document.getElementById("material-fecha").value = material ? material.fecha.slice(0, 10) : new Date().toISOString().slice(0, 10);
   document.getElementById("material-notas").value = material ? material.notas : "";
+  document.getElementById("material-es-cera").checked = material ? material.esCera : false;
+  document.getElementById("material-medio").value = material ? material.medioPago : "efectivo";
 
   form.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
@@ -181,6 +193,8 @@ document.getElementById("form-material").addEventListener("submit", async (e) =>
     proveedor: document.getElementById("material-proveedor").value.trim(),
     fecha: document.getElementById("material-fecha").value,
     notas: document.getElementById("material-notas").value.trim(),
+    esCera: document.getElementById("material-es-cera").checked,
+    medioPago: document.getElementById("material-medio").value,
   };
 
   try {
@@ -223,6 +237,7 @@ document.getElementById("cuerpo-tabla-materiales").addEventListener("click", asy
   }
 });
 
+document.getElementById("material-medio").innerHTML = opcionesMedioPagoHTML();
 renderAdminSidebar("materiales");
 cargarTabla();
 </script>

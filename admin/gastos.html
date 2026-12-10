@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gastos · Panel Dinar 3D Wax</title>
+<link rel="stylesheet" href="/css/estilos.css?v=5">
+<link rel="icon" href="/favicon.png" type="image/png">
+</head>
+<body>
+
+<div class="admin-layout">
+  <aside class="admin-sidebar">
+    <a href="/admin/index.html" class="admin-sidebar-marca">
+      <img src="/img/logo-dinar3dwax.png" alt="Dinar 3D Wax" class="logo-img">
+      <span class="subtitulo">Panel de administración</span>
+    </a>
+    <nav id="admin-sidebar-nav" class="admin-sidebar-nav"></nav>
+    <div class="admin-sidebar-pie">
+      <a href="/index.html" target="_blank" rel="noopener">Ver catálogo ↗</a>
+      <button type="button" id="btn-cerrar-sesion">Salir</button>
+    </div>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-cabecera-fila">
+      <h1 class="titulo-seccion" style="margin:0;">Gastos</h1>
+      <button type="button" id="btn-mostrar-form" class="btn btn-dorado">+ Nuevo gasto</button>
+    </div>
+    <p style="color:var(--gris); font-size:0.85rem; margin-top:-6px;">
+      Gastos del negocio: fijos (arriendo, servicios), caja menor y otros. La cera y los insumos van en
+      Materiales, y los pagos a personas en Colaboradores, para no contarlos dos veces.
+    </p>
+
+    <div id="avisos-gastos" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px;"></div>
+
+    <form id="form-gasto" class="formulario-datos oculto" style="max-width:560px; margin-bottom:24px;">
+      <input type="hidden" id="gasto-id">
+      <label for="gasto-descripcion">Descripción</label>
+      <input type="text" id="gasto-descripcion" placeholder="Ej: Arriendo del local" required>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
+        <div>
+          <label for="gasto-monto">Monto</label>
+          <input type="number" id="gasto-monto" min="1" step="1" required>
+        </div>
+        <div>
+          <label for="gasto-fecha">Fecha del gasto</label>
+          <input type="date" id="gasto-fecha">
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
+        <div>
+          <label for="gasto-tipo">Tipo</label>
+          <select id="gasto-tipo"></select>
+        </div>
+        <div>
+          <label for="gasto-categoria">Categoría</label>
+          <select id="gasto-categoria"></select>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
+        <div>
+          <label for="gasto-estado">Estado</label>
+          <select id="gasto-estado"></select>
+        </div>
+        <div id="campo-fecha-pago">
+          <label for="gasto-fecha-pago">Fecha de pago</label>
+          <input type="date" id="gasto-fecha-pago">
+        </div>
+      </div>
+      <p id="ayuda-estado" style="color:var(--gris); font-size:0.78rem; margin:4px 0 0;"></p>
+
+      <label for="gasto-medio" style="margin-top:14px;">Medio de pago</label>
+      <select id="gasto-medio"></select>
+
+      <label for="gasto-establecimiento" style="margin-top:14px;">Establecimiento</label>
+      <input type="text" id="gasto-establecimiento" placeholder="Opcional">
+
+      <label for="gasto-notas" style="margin-top:14px;">Notas</label>
+      <textarea id="gasto-notas" rows="2" placeholder="Opcional"></textarea>
+
+      <div style="display:flex; gap:10px; margin-top:20px;">
+        <button type="submit" class="btn btn-dorado">Guardar</button>
+        <button type="button" id="btn-cancelar-form" class="btn btn-borde">Cancelar</button>
+      </div>
+      <p id="mensaje-formulario" class="mensaje-admin"></p>
+    </form>
+
+    <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:12px;">
+      <div>
+        <label for="filtro-mes" style="display:block; font-size:0.78rem; color:var(--gris);">Mes</label>
+        <input type="month" id="filtro-mes">
+      </div>
+      <div>
+        <label for="filtro-estado" style="display:block; font-size:0.78rem; color:var(--gris);">Estado</label>
+        <select id="filtro-estado"><option value="">Todos</option></select>
+      </div>
+      <div>
+        <label for="filtro-tipo" style="display:block; font-size:0.78rem; color:var(--gris);">Tipo</label>
+        <select id="filtro-tipo"><option value="">Todos</option></select>
+      </div>
+      <div>
+        <label for="filtro-categoria" style="display:block; font-size:0.78rem; color:var(--gris);">Categoría</label>
+        <select id="filtro-categoria"><option value="">Todas</option></select>
+      </div>
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; padding-bottom:8px;">
+        <input type="checkbox" id="filtro-por-verificar" style="width:auto;"> Medio de pago por verificar
+      </label>
+    </div>
+
+    <div style="overflow-x:auto;">
+      <table class="tabla-admin">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Descripción</th>
+            <th>Categoría</th>
+            <th>Estado</th>
+            <th>Medio de pago</th>
+            <th>Monto</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="cuerpo-tabla-gastos"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="5" style="text-align:right; font-weight:600;">Total de lo mostrado</td>
+            <td id="total-gastos" style="font-weight:600;"></td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <p id="mensaje-tabla" class="mensaje-admin"></p>
+  </main>
+</div>
+
+<script src="/admin/js/admin.js?v=7"></script>
+<script src="/admin/js/layout.js?v=7"></script>
+<script>
+// Mismos valores que lib/gastos.js (el servidor valida contra esa lista).
+const TIPOS_GASTO = [
+  { valor: "fijo", etiqueta: "Gasto fijo" },
+  { valor: "caja_menor", etiqueta: "Caja menor" },
+  { valor: "otro", etiqueta: "Otro gasto" },
+];
+const ESTADOS_GASTO = [
+  { valor: "pagado", etiqueta: "Pagado", ayuda: "Ya salió el dinero: cuenta en el flujo de caja (fecha de pago) y en la rentabilidad (fecha del gasto)." },
+  { valor: "por_pagar", etiqueta: "Por pagar", ayuda: "Existe pero no se ha pagado: cuenta en la rentabilidad, todavía no en el flujo de caja." },
+  { valor: "pendiente", etiqueta: "Pendiente de confirmar", ayuda: "Falta un dato o confirmar el pago: no cuenta en ningún indicador hasta completarlo." },
+];
+const CATEGORIAS_GASTO = [
+  "Arriendo", "Servicios", "Alimentación", "Aseo y cafetería", "Transporte y domicilios",
+  "Mantenimiento y equipos", "Empaque", "Dotación", "Otros",
+];
+
+let todosLosGastos = [];
+
+const etiquetaDe = (lista, valor) => lista.find((x) => x.valor === valor)?.etiqueta || valor;
+const opciones = (lista) => lista.map((x) => `<option value="${x.valor}">${x.etiqueta}</option>`).join("");
+
+function formatearFechaCorta(iso) {
+  if (!iso) return '<span style="color:var(--gris);">Sin fecha</span>';
+  return new Date(iso + "T00:00:00").toLocaleDateString("es-CO", { dateStyle: "medium" });
+}
+
+function gastosFiltrados() {
+  const mes = document.getElementById("filtro-mes").value;
+  const estado = document.getElementById("filtro-estado").value;
+  const tipo = document.getElementById("filtro-tipo").value;
+  const categoria = document.getElementById("filtro-categoria").value;
+  const porVerificar = document.getElementById("filtro-por-verificar").checked;
+  return todosLosGastos.filter((g) => {
+    // Un gasto sin fecha (pendiente) no cae en ningún mes: con el filtro de mes no se muestra.
+    if (mes && !(g.fecha || "").startsWith(mes)) return false;
+    if (estado && g.estado !== estado) return false;
+    if (tipo && g.tipo !== tipo) return false;
+    if (categoria && g.categoria !== categoria) return false;
+    if (porVerificar && g.medioPago !== "sin_dato") return false;
+    return true;
+  });
+}
+
+function filaGastoHTML(g) {
+  const colorEstado = { pagado: "var(--verde, #2e7d4f)", por_pagar: "var(--dorado)", pendiente: "#c0392b" }[g.estado];
+  return `
+    <tr>
+      <td>${formatearFechaCorta(g.fecha)}${g.estado === "pagado" && g.fechaPago && g.fechaPago !== g.fecha ? `<br><span style="color:var(--gris); font-size:0.78rem;">Pagado: ${formatearFechaCorta(g.fechaPago)}</span>` : ""}</td>
+      <td>${escaparHtml(g.descripcion)}${g.establecimiento ? `<br><span style="color:var(--gris); font-size:0.78rem;">${escaparHtml(g.establecimiento)}</span>` : ""}${g.notas ? `<br><span style="color:var(--gris); font-size:0.78rem;">${escaparHtml(g.notas)}</span>` : ""}</td>
+      <td>${escaparHtml(g.categoria)}<br><span class="badge-tipo">${escaparHtml(etiquetaDe(TIPOS_GASTO, g.tipo))}</span></td>
+      <td><span style="color:${colorEstado}; font-weight:600;">${escaparHtml(etiquetaDe(ESTADOS_GASTO, g.estado))}</span></td>
+      <td>${g.medioPago === "sin_dato" ? '<span style="color:#c0392b;">Por verificar</span>' : escaparHtml(etiquetaMedioPago(g.medioPago))}</td>
+      <td>${formatearPrecioAdmin(g.monto)}</td>
+      <td>
+        <div class="acciones-fila">
+          <button type="button" class="editar" data-id="${g.id}">Editar</button>
+          <button type="button" class="eliminar" data-id="${g.id}">Eliminar</button>
+        </div>
+      </td>
+    </tr>
+  `;
+}
+
+function renderizarAvisos() {
+  const pendientes = todosLosGastos.filter((g) => g.estado === "pendiente");
+  const porVerificar = todosLosGastos.filter((g) => g.medioPago === "sin_dato" && g.estado === "pagado");
+  const avisos = [];
+  if (pendientes.length) {
+    avisos.push(`<button type="button" class="btn btn-borde" data-aviso="pendiente">⚠ ${pendientes.length} pendiente${pendientes.length === 1 ? "" : "s"} de confirmar (${formatearPrecioAdmin(pendientes.reduce((s, g) => s + g.monto, 0))})</button>`);
+  }
+  if (porVerificar.length) {
+    avisos.push(`<button type="button" class="btn btn-borde" data-aviso="medio">⚠ ${porVerificar.length} con medio de pago por verificar</button>`);
+  }
+  document.getElementById("avisos-gastos").innerHTML = avisos.join("");
+}
+
+function renderizarTabla() {
+  const cuerpo = document.getElementById("cuerpo-tabla-gastos");
+  const lista = gastosFiltrados();
+  document.getElementById("total-gastos").textContent = formatearPrecioAdmin(lista.reduce((s, g) => s + g.monto, 0));
+  cuerpo.innerHTML = lista.length
+    ? lista.map(filaGastoHTML).join("")
+    : `<tr><td colspan="7" class="tabla-vacia">${todosLosGastos.length ? "Ningún gasto coincide con los filtros." : "Todavía no hay gastos registrados."}</td></tr>`;
+}
+
+async function cargarTabla() {
+  const mensaje = document.getElementById("mensaje-tabla");
+  try {
+    const r = await fetch("/api/admin/gastos");
+    if (r.status === 401) {
+      window.location.href = "/admin/login.html";
+      return;
+    }
+    const datos = await r.json();
+    if (!r.ok) throw new Error(datos.error || "No se pudo cargar");
+    todosLosGastos = datos;
+    renderizarAvisos();
+    renderizarTabla();
+  } catch (err) {
+    mensaje.textContent = "No se pudieron cargar los gastos.";
+    mensaje.className = "mensaje-admin error";
+  }
+}
+
+function actualizarCamposEstado() {
+  const estado = document.getElementById("gasto-estado").value;
+  document.getElementById("campo-fecha-pago").style.visibility = estado === "pagado" ? "visible" : "hidden";
+  document.getElementById("gasto-fecha").required = estado !== "pendiente";
+  document.getElementById("ayuda-estado").textContent = ESTADOS_GASTO.find((e) => e.valor === estado).ayuda;
+}
+
+function mostrarFormulario(gasto) {
+  const form = document.getElementById("form-gasto");
+  form.classList.remove("oculto");
+  document.getElementById("mensaje-formulario").textContent = "";
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+
+  document.getElementById("gasto-id").value = gasto ? gasto.id : "";
+  document.getElementById("gasto-descripcion").value = gasto ? gasto.descripcion : "";
+  document.getElementById("gasto-monto").value = gasto ? gasto.monto : "";
+  document.getElementById("gasto-fecha").value = gasto ? gasto.fecha || "" : hoy;
+  document.getElementById("gasto-tipo").value = gasto ? gasto.tipo : "caja_menor";
+  document.getElementById("gasto-categoria").value = gasto ? gasto.categoria : "Otros";
+  document.getElementById("gasto-estado").value = gasto ? gasto.estado : "pagado";
+  document.getElementById("gasto-fecha-pago").value = gasto ? gasto.fechaPago || "" : "";
+  document.getElementById("gasto-medio").value = gasto ? gasto.medioPago : "efectivo";
+  document.getElementById("gasto-establecimiento").value = gasto ? gasto.establecimiento : "";
+  document.getElementById("gasto-notas").value = gasto ? gasto.notas : "";
+  actualizarCamposEstado();
+  form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function ocultarFormulario() {
+  document.getElementById("form-gasto").classList.add("oculto");
+}
+
+document.getElementById("gasto-tipo").innerHTML = opciones(TIPOS_GASTO);
+document.getElementById("gasto-categoria").innerHTML = CATEGORIAS_GASTO.map((c) => `<option value="${c}">${c}</option>`).join("");
+document.getElementById("gasto-estado").innerHTML = opciones(ESTADOS_GASTO);
+document.getElementById("gasto-medio").innerHTML = opcionesMedioPagoHTML();
+document.getElementById("filtro-estado").innerHTML += opciones(ESTADOS_GASTO);
+document.getElementById("filtro-tipo").innerHTML += opciones(TIPOS_GASTO);
+document.getElementById("filtro-categoria").innerHTML += CATEGORIAS_GASTO.map((c) => `<option value="${c}">${c}</option>`).join("");
+
+document.getElementById("gasto-estado").addEventListener("change", actualizarCamposEstado);
+document.getElementById("btn-mostrar-form").addEventListener("click", () => mostrarFormulario(null));
+document.getElementById("btn-cancelar-form").addEventListener("click", ocultarFormulario);
+for (const id of ["filtro-mes", "filtro-estado", "filtro-tipo", "filtro-categoria", "filtro-por-verificar"]) {
+  document.getElementById(id).addEventListener("change", renderizarTabla);
+}
+
+document.getElementById("avisos-gastos").addEventListener("click", (e) => {
+  const boton = e.target.closest("button[data-aviso]");
+  if (!boton) return;
+  document.getElementById("filtro-mes").value = "";
+  document.getElementById("filtro-tipo").value = "";
+  document.getElementById("filtro-categoria").value = "";
+  const esMedio = boton.getAttribute("data-aviso") === "medio";
+  document.getElementById("filtro-estado").value = esMedio ? "pagado" : "pendiente";
+  document.getElementById("filtro-por-verificar").checked = esMedio;
+  renderizarTabla();
+});
+
+document.getElementById("form-gasto").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const mensaje = document.getElementById("mensaje-formulario");
+  const id = document.getElementById("gasto-id").value;
+  const datos = {
+    descripcion: document.getElementById("gasto-descripcion").value.trim(),
+    monto: parseFloat(document.getElementById("gasto-monto").value),
+    fecha: document.getElementById("gasto-fecha").value,
+    tipo: document.getElementById("gasto-tipo").value,
+    categoria: document.getElementById("gasto-categoria").value,
+    estado: document.getElementById("gasto-estado").value,
+    fechaPago: document.getElementById("gasto-fecha-pago").value,
+    medioPago: document.getElementById("gasto-medio").value,
+    establecimiento: document.getElementById("gasto-establecimiento").value.trim(),
+    notas: document.getElementById("gasto-notas").value.trim(),
+  };
+  try {
+    const r = await fetch(id ? `/api/admin/gastos?id=${id}` : "/api/admin/gastos", {
+      method: id ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(datos),
+    });
+    const resultado = await r.json();
+    if (!r.ok) throw new Error(resultado.error || "No se pudo guardar");
+    ocultarFormulario();
+    await cargarTabla();
+  } catch (err) {
+    mensaje.textContent = err.message;
+    mensaje.className = "mensaje-admin error";
+  }
+});
+
+document.getElementById("cuerpo-tabla-gastos").addEventListener("click", async (e) => {
+  const botonEditar = e.target.closest("button.editar");
+  if (botonEditar) {
+    const gasto = todosLosGastos.find((g) => g.id === Number(botonEditar.getAttribute("data-id")));
+    if (gasto) mostrarFormulario(gasto);
+    return;
+  }
+  const botonEliminar = e.target.closest("button.eliminar");
+  if (botonEliminar) {
+    if (!confirm("¿Eliminar este gasto?")) return;
+    try {
+      const r = await fetch(`/api/admin/gastos?id=${botonEliminar.getAttribute("data-id")}`, { method: "DELETE" });
+      if (!r.ok) throw new Error("fallo al eliminar");
+      cargarTabla();
+    } catch (err) {
+      alert("No se pudo eliminar el gasto.");
+    }
+  }
+});
+
+renderAdminSidebar("gastos");
+cargarTabla();
+</script>
+</body>
+</html>
