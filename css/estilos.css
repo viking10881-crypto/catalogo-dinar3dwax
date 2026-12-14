@@ -1340,7 +1340,11 @@ input[type="file"]::file-selector-button:hover {
   background: rgba(184, 150, 62, 0.12);
 }
 .tarjeta-stat.icono-alerta .icono-stat { background: rgba(250, 178, 25, 0.16); }
-.tarjeta-stat .valor { font-size: clamp(1.15rem, 0.95rem + 1vw, 1.7rem); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+/* Tamaño fijo (no por vw): con auto-fit en .grid-stats, la tarjeta no se
+   ensancha al crecer la pantalla si hay varias por fila, así que el ancho
+   real es siempre angosto (~160px) sin importar el viewport. 1.2rem es lo
+   más grande que cabe en una sola línea para montos como "$13.610.000". */
+.tarjeta-stat .valor { font-size: 1.2rem; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .tarjeta-stat .etiqueta { font-size: 0.8rem; color: var(--gris); margin-top: 4px; }
 .tarjeta-stat .delta-stat { font-size: 0.72rem; margin-top: 8px; color: var(--gris); }
 .tarjeta-stat .delta-stat.positivo { color: var(--estado-bueno); font-weight: 600; }
