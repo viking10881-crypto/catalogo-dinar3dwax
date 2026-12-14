@@ -292,6 +292,13 @@ function iniciarFinanzas() {
     cargarFinanzas(inputDesde.value, inputHasta.value);
   });
 
+  // Descarga directa: es un GET autenticado por cookie, el navegador la
+  // maneja como cualquier descarga de archivo (Content-Disposition).
+  document.getElementById("btn-exportar-contador").addEventListener("click", () => {
+    if (!datosFinanzas) return;
+    window.location.href = `/api/admin/informe-contador?desde=${datosFinanzas.desde}&hasta=${datosFinanzas.hasta}`;
+  });
+
   const { desde, hasta } = rangoDePeriodo("mes");
   cargarFinanzas(desde, hasta);
 }

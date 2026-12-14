@@ -67,6 +67,7 @@ import {
   MEDIOS_PAGO,
 } from "../../lib/gastos.js";
 import { validarRango, cargarMovimientosAdmin, calcularFinanzas } from "../../lib/finanzas.js";
+import { generarInformeContador } from "../../lib/informeContador.js";
 
 /**
  * Router único para /api/admin/:seccion. Vercel Hobby limita a 12
@@ -921,6 +922,23 @@ async function manejarGastos(req, res) {
   }
 }
 
+/** Ventas, cera y cobros del taller por día, para el rango pedido (ver manejarFinanzas y manejarInformeContador). */
+async function obtenerFinanzasDelTaller(desde, hasta) {
+  if (!process.env.DINAR3DWAX_API_URL || !process.env.CATALOGO_INTEGRACION_SECRET) {
+    return { taller: null, errorTaller: "La integración con el taller no está configurada" };
+  }
+  try {
+    const url = `${process.env.DINAR3DWAX_API_URL}/api/estadisticas-externas?desde=${desde}&hasta=${hasta}`;
+    const respuesta = await fetch(url, { headers: { "x-integracion-secret": process.env.CATALOGO_INTEGRACION_SECRET } });
+    const datos = await respuesta.json().catch(() => ({}));
+    if (respuesta.ok && datos.finanzas) return { taller: datos.finanzas, errorTaller: null };
+    return { taller: null, errorTaller: datos.error || "El taller todavía no envía las cifras por rango de fechas" };
+  } catch (err) {
+    console.error("Error obteniendo finanzas del taller:", err);
+    return { taller: null, errorTaller: "No se pudo contactar al taller (dinar-3dwax)" };
+  }
+}
+
 /**
  * Flujo de caja y rentabilidad (ver lib/finanzas.js). Ventas, cera y cobros
  * vienen del taller (por día, en el rango pedido); lo demás de este admin.
@@ -940,22 +958,7 @@ async function manejarFinanzas(req, res) {
     return;
   }
 
-  let taller = null;
-  let errorTaller = null;
-  if (process.env.DINAR3DWAX_API_URL && process.env.CATALOGO_INTEGRACION_SECRET) {
-    try {
-      const url = `${process.env.DINAR3DWAX_API_URL}/api/estadisticas-externas?desde=${desde}&hasta=${hasta}`;
-      const respuesta = await fetch(url, { headers: { "x-integracion-secret": process.env.CATALOGO_INTEGRACION_SECRET } });
-      const datos = await respuesta.json().catch(() => ({}));
-      if (respuesta.ok && datos.finanzas) taller = datos.finanzas;
-      else errorTaller = datos.error || "El taller todavía no envía las cifras por rango de fechas";
-    } catch (err) {
-      console.error("Error obteniendo finanzas del taller:", err);
-      errorTaller = "No se pudo contactar al taller (dinar-3dwax)";
-    }
-  } else {
-    errorTaller = "La integración con el taller no está configurada";
-  }
+  const { taller, errorTaller } = await obtenerFinanzasDelTaller(desde, hasta);
 
   try {
     const admin = await cargarMovimientosAdmin(desde, hasta);
@@ -963,6 +966,40 @@ async function manejarFinanzas(req, res) {
   } catch (err) {
     console.error("Error calculando finanzas:", err);
     res.status(500).json({ error: "No se pudieron calcular las finanzas" });
+  }
+}
+
+/**
+ * Informe en Excel para el contador: el mismo cálculo de Finanzas, más el
+ * detalle de cada movimiento (gasto, pago a colaborador, compra de material
+ * y pedido del catálogo) para que se pueda cuadrar cuenta por cuenta. Las
+ * ventas y cobros del taller solo llegan por día (es lo más fino que expone
+ * /api/estadisticas-externas), no por OT individual.
+ */
+async function manejarInformeContador(req, res) {
+  if (!requiereAdmin(req, res)) return;
+  if (req.method !== "GET") {
+    res.status(405).json({ error: "Método no permitido" });
+    return;
+  }
+  const { desde, hasta } = req.query;
+  const errorRango = validarRango(desde, hasta);
+  if (errorRango) {
+    res.status(400).json({ error: errorRango });
+    return;
+  }
+
+  try {
+    const { taller, errorTaller } = await obtenerFinanzasDelTaller(desde, hasta);
+    const admin = await cargarMovimientosAdmin(desde, hasta);
+    const finanzas = calcularFinanzas({ desde, hasta, admin, taller });
+    const buffer = await generarInformeContador({ finanzas, admin, errorTaller });
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="informe-contador_${desde}_a_${hasta}.xlsx"`);
+    res.status(200).send(buffer);
+  } catch (err) {
+    console.error("Error generando el informe para el contador:", err);
+    res.status(500).json({ error: "No se pudo generar el informe" });
   }
 }
 
@@ -1114,6 +1151,8 @@ export default async function handler(req, res) {
       return manejarGastos(req, res);
     case "finanzas":
       return manejarFinanzas(req, res);
+    case "informe-contador":
+      return manejarInformeContador(req, res);
     default:
       res.status(404).json({ error: "No encontrado" });
   }
