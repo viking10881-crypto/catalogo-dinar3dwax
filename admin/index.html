@@ -50,7 +50,14 @@
           <input type="date" id="finanzas-hasta" aria-label="Hasta">
           <button type="button" id="btn-aplicar-rango" class="btn btn-borde">Ver</button>
         </div>
-        <button type="button" id="btn-exportar-contador" class="btn btn-borde">⬇️ Exportar para el contador (Excel)</button>
+        <div style="display:flex; gap:6px; align-items:center; margin-top:4px; padding-top:10px; border-top:1px solid var(--borde);">
+          <span style="color:var(--gris); font-size:0.82rem;">Informe:</span>
+          <input type="date" id="exportar-desde" aria-label="Desde (informe para el contador)">
+          <span style="color:var(--gris);">a</span>
+          <input type="date" id="exportar-hasta" aria-label="Hasta (informe para el contador)">
+          <button type="button" id="btn-exportar-contador" class="btn btn-borde">⬇️ Exportar (Excel)</button>
+        </div>
+        <p id="exportar-mensaje" class="mensaje-admin error oculto" style="margin:0;"></p>
       </div>
     </div>
     <p id="finanzas-mensaje" class="mensaje-admin"></p>

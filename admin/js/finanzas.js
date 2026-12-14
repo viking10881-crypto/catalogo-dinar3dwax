@@ -292,11 +292,26 @@ function iniciarFinanzas() {
     cargarFinanzas(inputDesde.value, inputHasta.value);
   });
 
+  // El informe tiene su propio rango de fechas, independiente del período
+  // que se esté viendo en pantalla (el contador puede pedir un mes pasado,
+  // un día puntual o varios meses, sin tener que cambiar lo que se ve arriba).
+  const exportarDesde = document.getElementById("exportar-desde");
+  const exportarHasta = document.getElementById("exportar-hasta");
+  const exportarMensaje = document.getElementById("exportar-mensaje");
+  const inicioMes = rangoDePeriodo("mes");
+  exportarDesde.value = inicioMes.desde;
+  exportarHasta.value = inicioMes.hasta;
+
   // Descarga directa: es un GET autenticado por cookie, el navegador la
   // maneja como cualquier descarga de archivo (Content-Disposition).
   document.getElementById("btn-exportar-contador").addEventListener("click", () => {
-    if (!datosFinanzas) return;
-    window.location.href = `/api/admin/informe-contador?desde=${datosFinanzas.desde}&hasta=${datosFinanzas.hasta}`;
+    if (!exportarDesde.value || !exportarHasta.value || exportarDesde.value > exportarHasta.value) {
+      exportarMensaje.textContent = "Elige una fecha inicial y una final (la inicial antes que la final).";
+      exportarMensaje.classList.remove("oculto");
+      return;
+    }
+    exportarMensaje.classList.add("oculto");
+    window.location.href = `/api/admin/informe-contador?desde=${exportarDesde.value}&hasta=${exportarHasta.value}`;
   });
 
   const { desde, hasta } = rangoDePeriodo("mes");
