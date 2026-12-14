@@ -94,6 +94,7 @@ function renderTarjetasFinanzas(d) {
     { icono: "🕯️", valor: formatearPrecioAdmin(f.comprasCera + f.comprasOtrosMateriales), etiqueta: "Compras de materiales", detalle: `Cera ${formatearPrecioAdmin(f.comprasCera)} · Otros ${formatearPrecioAdmin(f.comprasOtrosMateriales)}` },
     { icono: "👥", valor: formatearPrecioAdmin(f.pagosColaboradores), etiqueta: "Pagos a colaboradores" },
     { icono: "💸", valor: formatearPrecioAdmin(f.gastosPagados), etiqueta: "Gastos pagados" },
+    { icono: "👤", valor: formatearPrecioAdmin(f.retirosDueno || 0), etiqueta: "Retiros del dueño", detalle: "Salen de caja; no son gasto del negocio" },
     conTaller
       ? { icono: "💰", valor: formatearDinero(f.neto), etiqueta: "Flujo neto", color: colorSigno(f.neto), alerta: f.neto < 0 }
       : { icono: "💰", valor: "—", etiqueta: "Flujo neto", detalle: SIN_TALLER },

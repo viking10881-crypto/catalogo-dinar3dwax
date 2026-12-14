@@ -60,6 +60,7 @@
           <select id="gasto-categoria"></select>
         </div>
       </div>
+      <p id="ayuda-tipo" style="color:var(--gris); font-size:0.78rem; margin:4px 0 0;"></p>
 
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
         <div>
@@ -146,7 +147,11 @@ const TIPOS_GASTO = [
   { valor: "fijo", etiqueta: "Gasto fijo" },
   { valor: "caja_menor", etiqueta: "Caja menor" },
   { valor: "otro", etiqueta: "Otro gasto" },
+  { valor: "retiro_dueno", etiqueta: "Retiro del dueño" },
 ];
+// Un retiro del dueño (plata que sale de caja para uso personal) siempre va
+// con esta categoría; el servidor la fuerza igual (lib/gastos.js).
+const CATEGORIA_RETIRO = "Retiro del dueño";
 const ESTADOS_GASTO = [
   { valor: "pagado", etiqueta: "Pagado", ayuda: "Ya salió el dinero: cuenta en el flujo de caja (fecha de pago) y en la rentabilidad (fecha del gasto)." },
   { valor: "por_pagar", etiqueta: "Por pagar", ayuda: "Existe pero no se ha pagado: cuenta en la rentabilidad, todavía no en el flujo de caja." },
@@ -245,6 +250,17 @@ async function cargarTabla() {
   }
 }
 
+function actualizarCamposTipo() {
+  const esRetiro = document.getElementById("gasto-tipo").value === "retiro_dueno";
+  const categoria = document.getElementById("gasto-categoria");
+  if (esRetiro) categoria.value = CATEGORIA_RETIRO;
+  else if (categoria.value === CATEGORIA_RETIRO) categoria.value = "Otros";
+  categoria.disabled = esRetiro;
+  document.getElementById("ayuda-tipo").textContent = esRetiro
+    ? "Plata del negocio que el dueño saca para uso personal: resta en el flujo de caja, pero no es un gasto del negocio y no cuenta en la rentabilidad."
+    : "";
+}
+
 function actualizarCamposEstado() {
   const estado = document.getElementById("gasto-estado").value;
   document.getElementById("campo-fecha-pago").style.visibility = estado === "pagado" ? "visible" : "hidden";
@@ -269,6 +285,7 @@ function mostrarFormulario(gasto) {
   document.getElementById("gasto-medio").value = gasto ? gasto.medioPago : "efectivo";
   document.getElementById("gasto-establecimiento").value = gasto ? gasto.establecimiento : "";
   document.getElementById("gasto-notas").value = gasto ? gasto.notas : "";
+  actualizarCamposTipo();
   actualizarCamposEstado();
   form.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
@@ -278,14 +295,15 @@ function ocultarFormulario() {
 }
 
 document.getElementById("gasto-tipo").innerHTML = opciones(TIPOS_GASTO);
-document.getElementById("gasto-categoria").innerHTML = CATEGORIAS_GASTO.map((c) => `<option value="${c}">${c}</option>`).join("");
+document.getElementById("gasto-categoria").innerHTML = [...CATEGORIAS_GASTO, CATEGORIA_RETIRO].map((c) => `<option value="${c}">${c}</option>`).join("");
 document.getElementById("gasto-estado").innerHTML = opciones(ESTADOS_GASTO);
 document.getElementById("gasto-medio").innerHTML = opcionesMedioPagoHTML();
 document.getElementById("filtro-estado").innerHTML += opciones(ESTADOS_GASTO);
 document.getElementById("filtro-tipo").innerHTML += opciones(TIPOS_GASTO);
-document.getElementById("filtro-categoria").innerHTML += CATEGORIAS_GASTO.map((c) => `<option value="${c}">${c}</option>`).join("");
+document.getElementById("filtro-categoria").innerHTML += [...CATEGORIAS_GASTO, CATEGORIA_RETIRO].map((c) => `<option value="${c}">${c}</option>`).join("");
 
 document.getElementById("gasto-estado").addEventListener("change", actualizarCamposEstado);
+document.getElementById("gasto-tipo").addEventListener("change", actualizarCamposTipo);
 document.getElementById("btn-mostrar-form").addEventListener("click", () => mostrarFormulario(null));
 document.getElementById("btn-cancelar-form").addEventListener("click", ocultarFormulario);
 for (const id of ["filtro-mes", "filtro-estado", "filtro-tipo", "filtro-categoria", "filtro-por-verificar"]) {

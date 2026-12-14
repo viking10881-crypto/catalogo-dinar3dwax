@@ -605,7 +605,8 @@ function agruparGastosAdmin(gastos, periodo) {
   };
   for (const m of gastos.materiales || []) if (!m.esCera) sumar(m.fecha, "materiales", m.costoTotal);
   for (const p of gastos.pagos || []) sumar(p.fecha, "colaboradores", p.monto);
-  for (const g of gastos.gastos || []) if (g.fecha && g.estado !== "pendiente") sumar(g.fecha, "negocio", g.monto);
+  // Los retiros del dueño no son gasto del negocio: no se suman.
+  for (const g of gastos.gastos || []) if (g.fecha && g.estado !== "pendiente" && g.tipo !== "retiro_dueno") sumar(g.fecha, "negocio", g.monto);
   return cubos;
 }
 

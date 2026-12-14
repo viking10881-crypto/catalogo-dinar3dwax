@@ -163,7 +163,7 @@ CREATE TABLE IF NOT EXISTS gastos (
   fecha DATE,
   descripcion TEXT NOT NULL,
   monto NUMERIC(12, 2) NOT NULL CHECK (monto > 0),
-  tipo TEXT NOT NULL CHECK (tipo IN ('fijo', 'caja_menor', 'otro')),
+  tipo TEXT NOT NULL CHECK (tipo IN ('fijo', 'caja_menor', 'otro', 'retiro_dueno')),
   categoria TEXT NOT NULL,
   estado TEXT NOT NULL DEFAULT 'pagado' CHECK (estado IN ('pagado', 'por_pagar', 'pendiente')),
   fecha_pago DATE,
@@ -177,6 +177,13 @@ CREATE TABLE IF NOT EXISTS gastos (
   CHECK (estado = 'pendiente' OR fecha IS NOT NULL),
   CHECK (estado <> 'pagado' OR fecha_pago IS NOT NULL)
 );
+
+-- Tipo 'retiro_dueno': plata del negocio que el dueño se lleva para uso
+-- personal. Sale de caja (cuenta en el flujo) pero no es un gasto del
+-- negocio (no cuenta en la rentabilidad). Se reemplaza la restricción para
+-- que las bases creadas antes de este tipo también lo acepten.
+ALTER TABLE gastos DROP CONSTRAINT IF EXISTS gastos_tipo_check;
+ALTER TABLE gastos ADD CONSTRAINT gastos_tipo_check CHECK (tipo IN ('fijo', 'caja_menor', 'otro', 'retiro_dueno'));
 
 -- Materiales: es_cera separa la compra de cera (sale de caja pero no es
 -- costo hasta que se imprime, ver lib/finanzas.js) del resto de insumos.
