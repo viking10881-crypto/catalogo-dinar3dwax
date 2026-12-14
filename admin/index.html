@@ -64,6 +64,8 @@
     <div id="finanzas-avisos" style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;"></div>
     <p style="font-weight:600; margin:0 0 8px;">💰 Flujo de caja <span id="finanzas-rango-texto" style="font-weight:400; color:var(--gris);"></span></p>
     <div id="grid-finanzas-flujo" class="grid-stats"></div>
+    <p style="font-weight:600; margin:18px 0 8px;">💳 Entradas por medio de pago <span style="font-weight:400; color:var(--gris);">(pagos recibidos y su valor)</span></p>
+    <div id="grid-finanzas-medios" class="grid-stats"></div>
     <p style="font-weight:600; margin:18px 0 8px;">📊 Rentabilidad</p>
     <div id="grid-finanzas-rentabilidad" class="grid-stats"></div>
 
@@ -317,7 +319,7 @@ window.echartsListo = new Promise((resolver) => { window.__echartsCargado = reso
 <script src="/admin/js/admin.js?v=7"></script>
 <script src="/admin/js/layout.js?v=7"></script>
 <script src="/admin/js/graficas.js?v=8"></script>
-<script src="/admin/js/finanzas.js?v=5"></script>
+<script src="/admin/js/finanzas.js?v=6"></script>
 <script>
 async function cargarStats() {
   const grid = document.getElementById("grid-stats");

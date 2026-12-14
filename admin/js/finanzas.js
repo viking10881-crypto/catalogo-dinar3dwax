@@ -99,6 +99,33 @@ function renderTarjetasFinanzas(d) {
       ? { icono: "💰", valor: formatearDinero(f.neto), etiqueta: "Flujo neto", color: colorSigno(f.neto), alerta: f.neto < 0 }
       : { icono: "💰", valor: "—", etiqueta: "Flujo neto", detalle: SIN_TALLER },
   ]);
+  // Entradas por medio de pago. Efectivo y transferencia siempre (son los
+  // que pidió el dueño); los demás solo si hubo alguno en el rango.
+  const pm = f.entradasPorMedio || {};
+  const MEDIOS = [
+    ["efectivo", "💵", "Efectivo", true],
+    ["transferencia", "🏦", "Transferencia", true],
+    ["consignacion", "🧾", "Consignación", false],
+    ["tarjeta", "💳", "Tarjeta", false],
+    ["sin_dato", "❔", "Sin medio registrado", false],
+  ];
+  const textoPagos = (n) => `${n.toLocaleString("es-CO")} pago${n === 1 ? "" : "s"}`;
+  tarjetasFinanzas(
+    document.getElementById("grid-finanzas-medios"),
+    MEDIOS.filter(([clave, , , siempre]) => siempre || (pm[clave] && (pm[clave].monto || pm[clave].cantidad))).map(([clave, icono, etiqueta]) => {
+      const m = pm[clave] || { cantidad: 0, monto: 0 };
+      const detalle =
+        clave === "sin_dato"
+          ? "Cobros registrados antes de pedir el medio de pago"
+          : clave === "transferencia" && f.cobradoCatalogo
+            ? `${textoPagos(m.cantidad)} · incluye pedidos del catálogo`
+            : textoPagos(m.cantidad);
+      // Sin el taller solo se conocen los del catálogo (transferencias).
+      const valor = !conTaller && clave !== "transferencia" ? "—" : formatearPrecioAdmin(m.monto);
+      const detalleFinal = conTaller ? detalle : clave === "transferencia" ? `Solo catálogo (${textoPagos(m.cantidad)}): falta el taller` : SIN_TALLER;
+      return { icono, valor, etiqueta, detalle: detalleFinal };
+    }),
+  );
   tarjetasFinanzas(document.getElementById("grid-finanzas-rentabilidad"), [
     { icono: "🧾", valor: dinero(r.ventas), etiqueta: "Ventas", detalle: conTaller ? "Órdenes impresas en el período (taller + catálogo)" : SIN_TALLER },
     { icono: "🏭", valor: conTaller ? formatearPrecioAdmin(r.costoProduccion) : formatearPrecioAdmin(r.otrosMateriales) + " + cera", etiqueta: "Costo de producción", detalle: `Cera usada ${dinero(r.costoCera)}${conTaller ? ` (${Math.round(r.ceraGramos).toLocaleString("es-CO")} g)` : ""} · Otros materiales ${formatearPrecioAdmin(r.otrosMateriales)}` },
