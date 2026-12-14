@@ -1340,7 +1340,7 @@ input[type="file"]::file-selector-button:hover {
   background: rgba(184, 150, 62, 0.12);
 }
 .tarjeta-stat.icono-alerta .icono-stat { background: rgba(250, 178, 25, 0.16); }
-.tarjeta-stat .valor { font-size: 1.7rem; font-weight: 700; line-height: 1; }
+.tarjeta-stat .valor { font-size: clamp(1.15rem, 0.95rem + 1vw, 1.7rem); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
 .tarjeta-stat .etiqueta { font-size: 0.8rem; color: var(--gris); margin-top: 4px; }
 .tarjeta-stat .delta-stat { font-size: 0.72rem; margin-top: 8px; color: var(--gris); }
 .tarjeta-stat .delta-stat.positivo { color: var(--estado-bueno); font-weight: 600; }

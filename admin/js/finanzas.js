@@ -47,7 +47,7 @@ function tarjetasFinanzas(elemento, tarjetas) {
       (t) => `
       <div class="tarjeta-stat ${t.alerta ? "icono-alerta" : ""}" ${t.titulo ? `title="${escaparHtml(t.titulo)}"` : ""}>
         <div class="tarjeta-stat-cabecera"><span class="icono-stat">${t.icono}</span></div>
-        <div class="valor" style="white-space:nowrap;${t.color ? `color:${t.color};` : ""}">${t.valor}</div>
+        <div class="valor" ${t.color ? `style="color:${t.color};"` : ""}>${t.valor}</div>
         <div class="etiqueta">${t.etiqueta}</div>
         ${t.detalle ? `<div class="delta-stat" style="white-space:normal;">${t.detalle}</div>` : ""}
       </div>`
