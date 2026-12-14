@@ -27,6 +27,42 @@
     <h1 class="titulo-seccion" style="margin-top:0;">Inicio</h1>
     <p style="color:var(--gris); margin-top:-8px;">Resumen del catálogo de Dinar 3D Wax.</p>
 
+    <h2 class="titulo-seccion" style="font-size:0.95rem;">Estadísticas del taller</h2>
+    <p style="color:var(--gris); margin-top:-8px;">Producción, cobros y ganancia — traídas en vivo desde dinar-3dwax.</p>
+    <p id="taller-stats-mensaje" class="mensaje-admin"></p>
+    <div id="grid-stats-taller" class="grid-stats"></div>
+    <div id="grid-stats-taller-estados" class="grid-stats" style="margin-top:12px;"></div>
+
+    <h2 class="titulo-seccion" style="font-size:0.95rem; margin-top:24px;">Pedidos del catálogo</h2>
+    <p style="color:var(--gris); margin-top:-8px;">De todo lo anterior, solo lo que entró por el catálogo público (no lo que se crea a mano en el taller).</p>
+    <div id="grid-stats-catalogo" class="grid-stats"></div>
+    <div id="grid-stats-catalogo-estados" class="grid-stats" style="margin-top:12px;"></div>
+
+    <div class="grid-graficas fila-ancha" id="contenedor-graficas-taller" style="display:none; margin-top:20px;">
+      <div class="tarjeta-grafica">
+        <div class="tarjeta-grafica-cabecera">
+          <span class="icono-grafica">💵</span>
+          <div>
+            <p class="titulo-grafica">Ingresos y ganancia del taller</p>
+            <p class="subtitulo-grafica">Últimos 12 meses</p>
+          </div>
+        </div>
+        <div id="grafica-taller-ingresos" class="lienzo-grafica"></div>
+      </div>
+      <div class="tarjeta-grafica">
+        <div class="tarjeta-grafica-cabecera">
+          <span class="icono-grafica">🥇</span>
+          <div>
+            <p class="titulo-grafica">Top clientes y servicios del taller</p>
+            <p class="subtitulo-grafica">Por facturación, todo el histórico</p>
+          </div>
+        </div>
+        <div id="tablas-taller-top"></div>
+      </div>
+    </div>
+
+    <h2 class="titulo-seccion" style="font-size:0.95rem; margin-top:24px;">Catálogo público</h2>
+    <p style="color:var(--gris); margin-top:-8px;">Productos, imágenes y pedidos que entran por la página pública.</p>
     <div id="grid-stats" class="grid-stats"></div>
 
     <h2 class="titulo-seccion" style="font-size:0.95rem;">Actividad reciente</h2>
@@ -113,40 +149,6 @@
         </table>
       </div>
       <p id="ultimos-pedidos-vacio" class="tabla-ultimos-pedidos-vacia oculto">Todavía no hay pedidos.</p>
-    </div>
-
-    <h2 class="titulo-seccion" style="font-size:0.95rem;">Estadísticas del taller</h2>
-    <p style="color:var(--gris); margin-top:-8px;">Producción, cobros y ganancia — traídas en vivo desde dinar-3dwax.</p>
-    <p id="taller-stats-mensaje" class="mensaje-admin"></p>
-    <div id="grid-stats-taller" class="grid-stats"></div>
-    <div id="grid-stats-taller-estados" class="grid-stats" style="margin-top:12px;"></div>
-
-    <h2 class="titulo-seccion" style="font-size:0.95rem; margin-top:24px;">Pedidos del catálogo</h2>
-    <p style="color:var(--gris); margin-top:-8px;">De todo lo anterior, solo lo que entró por el catálogo público (no lo que se crea a mano en el taller).</p>
-    <div id="grid-stats-catalogo" class="grid-stats"></div>
-    <div id="grid-stats-catalogo-estados" class="grid-stats" style="margin-top:12px;"></div>
-
-    <div class="grid-graficas fila-ancha" id="contenedor-graficas-taller" style="display:none; margin-top:20px;">
-      <div class="tarjeta-grafica">
-        <div class="tarjeta-grafica-cabecera">
-          <span class="icono-grafica">💵</span>
-          <div>
-            <p class="titulo-grafica">Ingresos y ganancia del taller</p>
-            <p class="subtitulo-grafica">Últimos 12 meses</p>
-          </div>
-        </div>
-        <div id="grafica-taller-ingresos" class="lienzo-grafica"></div>
-      </div>
-      <div class="tarjeta-grafica">
-        <div class="tarjeta-grafica-cabecera">
-          <span class="icono-grafica">🥇</span>
-          <div>
-            <p class="titulo-grafica">Top clientes y servicios del taller</p>
-            <p class="subtitulo-grafica">Por facturación, todo el histórico</p>
-          </div>
-        </div>
-        <div id="tablas-taller-top"></div>
-      </div>
     </div>
 
     <!-- Flujo de caja y rentabilidad: calculados en el servidor
