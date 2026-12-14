@@ -16,7 +16,7 @@
  * no se toca.
  *
  * Nunca modifica ni borra registros existentes. Un colaborador que no exista
- * se crea con rol "Otro" (el Excel no dice cuál es).
+ * se crea con el rol que traiga el JSON (rolNuevo) o "Otro".
  */
 import { readFileSync } from "node:fs";
 import { getSql } from "../lib/db.js";
@@ -109,10 +109,10 @@ for (const p of datos.pagosColaboradores) {
       continue;
     }
   } else {
-    resumen.nuevos.push(`Colaborador nuevo: ${p.colaborador} (rol "Otro")`);
+    resumen.nuevos.push(`Colaborador nuevo: ${p.colaborador} (rol "${p.rolNuevo || "Otro"}")`);
     if (aplicar) {
       const [nuevo] = await sql`
-        INSERT INTO trabajadores (nombre, rol, notas) VALUES (${p.colaborador}, 'Otro', 'Creado al importar el Excel de gastos: falta confirmar rol y datos')
+        INSERT INTO trabajadores (nombre, rol, notas) VALUES (${p.colaborador}, ${p.rolNuevo || "Otro"}, 'Creado al importar el Excel de gastos: faltan sus datos')
         RETURNING id
       `;
       trabajadorId = nuevo.id;
