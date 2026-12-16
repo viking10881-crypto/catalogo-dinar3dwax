@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pedidos del taller · Panel Dinar 3D Wax</title>
+<link rel="stylesheet" href="/css/estilos.css?v=5">
+<link rel="icon" href="/favicon.png" type="image/png">
+</head>
+<body>
+
+<div class="admin-layout">
+  <aside class="admin-sidebar">
+    <a href="/admin/index.html" class="admin-sidebar-marca">
+      <img src="/img/logo-dinar3dwax.png" alt="Dinar 3D Wax" class="logo-img">
+      <span class="subtitulo">Panel de administración</span>
+    </a>
+    <nav id="admin-sidebar-nav" class="admin-sidebar-nav"></nav>
+    <div class="admin-sidebar-pie">
+      <a href="/index.html" target="_blank" rel="noopener">Ver catálogo ↗</a>
+      <button type="button" id="btn-cerrar-sesion">Salir</button>
+    </div>
+  </aside>
+
+  <main class="admin-main">
+    <!-- Un renglón por pago registrado en el taller (dinar-3dwax), para ver
+         con qué medio pagó cada cliente. Datos vía /api/admin/pedidos-taller.
+         Ver admin/js/pedidos-taller.js. -->
+    <div class="cabecera-consumo">
+      <div>
+        <h1 class="titulo-seccion" style="margin:0 0 4px;">Pedidos del taller</h1>
+        <p style="color:var(--gris); margin:0;">Cada pago registrado en el taller: cliente, pedido, valor y con qué medio se pagó.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+        <div class="filtro-rango" id="filtro-periodo-pedidos-taller" role="group" aria-label="Período de pedidos del taller">
+          <button type="button" data-periodo="hoy">Hoy</button>
+          <button type="button" data-periodo="semana">Esta semana</button>
+          <button type="button" data-periodo="mes" class="activo">Este mes</button>
+          <button type="button" data-periodo="mes-anterior">Mes anterior</button>
+          <button type="button" data-periodo="rango">Rango…</button>
+        </div>
+        <div id="rango-pedidos-taller" class="oculto" style="display:flex; gap:6px; align-items:center;">
+          <input type="date" id="pedidos-taller-desde" aria-label="Desde">
+          <span style="color:var(--gris);">a</span>
+          <input type="date" id="pedidos-taller-hasta" aria-label="Hasta">
+          <button type="button" id="btn-aplicar-rango-pedidos-taller" class="btn btn-borde">Ver</button>
+        </div>
+      </div>
+    </div>
+    <p id="pedidos-taller-mensaje" class="mensaje-admin"></p>
+    <div style="overflow-x:auto;">
+      <table class="tabla-admin">
+        <thead>
+          <tr><th>Cliente</th><th>OT</th><th>Valor</th><th>Fecha de pago</th><th>Medio de pago</th></tr>
+        </thead>
+        <tbody id="cuerpo-pedidos-taller"></tbody>
+      </table>
+    </div>
+    <p id="pedidos-taller-vacio" class="tabla-ultimos-pedidos-vacia oculto">No hay pagos del taller en este rango.</p>
+  </main>
+</div>
+
+<script src="/admin/js/admin.js?v=7"></script>
+<script src="/admin/js/layout.js?v=7"></script>
+<script src="/admin/js/finanzas.js?v=6"></script>
+<script src="/admin/js/pedidos-taller.js?v=1"></script>
+<script>
+renderAdminSidebar("pedidos-taller");
+iniciarPedidosTaller();
+</script>
+</body>
+</html>

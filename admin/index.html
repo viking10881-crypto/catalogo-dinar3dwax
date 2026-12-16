@@ -112,42 +112,6 @@
       </div>
     </div>
 
-    <!-- Pedidos del taller: un renglón por pago (cliente, OT, valor, fecha
-         y medio de pago), para ver con qué medio pagó cada cliente. Datos
-         del taller vía /api/admin/pedidos-taller. Ver
-         admin/js/pedidos-taller.js. -->
-    <div class="cabecera-consumo" id="seccion-pedidos-taller" style="margin-top:24px;">
-      <div>
-        <h2 class="titulo-seccion" style="font-size:0.95rem; margin-bottom:4px;">Pedidos del taller</h2>
-        <p style="color:var(--gris); margin:0 0 12px;">Cada pago registrado en el taller: cliente, pedido, valor y con qué medio se pagó.</p>
-      </div>
-      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
-        <div class="filtro-rango" id="filtro-periodo-pedidos-taller" role="group" aria-label="Período de pedidos del taller">
-          <button type="button" data-periodo="hoy">Hoy</button>
-          <button type="button" data-periodo="semana">Esta semana</button>
-          <button type="button" data-periodo="mes" class="activo">Este mes</button>
-          <button type="button" data-periodo="mes-anterior">Mes anterior</button>
-          <button type="button" data-periodo="rango">Rango…</button>
-        </div>
-        <div id="rango-pedidos-taller" class="oculto" style="display:flex; gap:6px; align-items:center;">
-          <input type="date" id="pedidos-taller-desde" aria-label="Desde">
-          <span style="color:var(--gris);">a</span>
-          <input type="date" id="pedidos-taller-hasta" aria-label="Hasta">
-          <button type="button" id="btn-aplicar-rango-pedidos-taller" class="btn btn-borde">Ver</button>
-        </div>
-      </div>
-    </div>
-    <p id="pedidos-taller-mensaje" class="mensaje-admin"></p>
-    <div style="overflow-x:auto;">
-      <table class="tabla-admin">
-        <thead>
-          <tr><th>Cliente</th><th>OT</th><th>Valor</th><th>Fecha de pago</th><th>Medio de pago</th></tr>
-        </thead>
-        <tbody id="cuerpo-pedidos-taller"></tbody>
-      </table>
-    </div>
-    <p id="pedidos-taller-vacio" class="tabla-ultimos-pedidos-vacia oculto">No hay pagos del taller en este rango.</p>
-
     <!-- Consumo de cera y ganancia salen del taller (series por día, semana
          y mes de /api/admin/estadisticas-taller); los gastos suman además
          Materiales y Pagos a colaboradores de este admin. Ver
@@ -356,7 +320,6 @@ window.echartsListo = new Promise((resolver) => { window.__echartsCargado = reso
 <script src="/admin/js/layout.js?v=7"></script>
 <script src="/admin/js/graficas.js?v=8"></script>
 <script src="/admin/js/finanzas.js?v=6"></script>
-<script src="/admin/js/pedidos-taller.js?v=1"></script>
 <script>
 async function cargarStats() {
   const grid = document.getElementById("grid-stats");
@@ -517,7 +480,6 @@ renderAdminSidebar("inicio");
 cargarStats();
 cargarStatsTaller();
 iniciarFinanzas();
-iniciarPedidosTaller();
 </script>
 </body>
 </html>
