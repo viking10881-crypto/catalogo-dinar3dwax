@@ -939,6 +939,42 @@ async function obtenerFinanzasDelTaller(desde, hasta) {
   }
 }
 
+/** Un renglón por pago del taller en el rango pedido (cliente, OT, monto,
+ * fecha y medio de pago), para la tabla "Pedidos del taller" del admin. */
+async function obtenerPedidosTaller(desde, hasta) {
+  if (!process.env.DINAR3DWAX_API_URL || !process.env.CATALOGO_INTEGRACION_SECRET) {
+    return { pedidos: null, error: "La integración con el taller no está configurada" };
+  }
+  try {
+    const url = `${process.env.DINAR3DWAX_API_URL}/api/estadisticas-externas?detalle=1&desde=${desde}&hasta=${hasta}`;
+    const respuesta = await fetch(url, { headers: { "x-integracion-secret": process.env.CATALOGO_INTEGRACION_SECRET } });
+    const datos = await respuesta.json().catch(() => ({}));
+    if (respuesta.ok && datos.pagos) return { pedidos: datos.pagos, error: null };
+    return { pedidos: null, error: datos.error || "El taller todavía no envía el detalle de pedidos" };
+  } catch (err) {
+    console.error("Error obteniendo los pedidos del taller:", err);
+    return { pedidos: null, error: "No se pudo contactar al taller (dinar-3dwax)" };
+  }
+}
+
+/** Tabla "Pedidos del taller": un renglón por pago, con su cliente, OT,
+ * valor, fecha y medio de pago, para el rango de fechas pedido. */
+async function manejarPedidosTaller(req, res) {
+  if (!requiereAdmin(req, res)) return;
+  if (req.method !== "GET") {
+    res.status(405).json({ error: "Método no permitido" });
+    return;
+  }
+  const { desde, hasta } = req.query;
+  const errorRango = validarRango(desde, hasta);
+  if (errorRango) {
+    res.status(400).json({ error: errorRango });
+    return;
+  }
+  const { pedidos, error } = await obtenerPedidosTaller(desde, hasta);
+  res.status(200).json({ pedidos: pedidos ?? [], error });
+}
+
 /**
  * Flujo de caja y rentabilidad (ver lib/finanzas.js). Ventas, cera y cobros
  * vienen del taller (por día, en el rango pedido); lo demás de este admin.
@@ -1151,6 +1187,8 @@ export default async function handler(req, res) {
       return manejarGastos(req, res);
     case "finanzas":
       return manejarFinanzas(req, res);
+    case "pedidos-taller":
+      return manejarPedidosTaller(req, res);
     case "informe-contador":
       return manejarInformeContador(req, res);
     default:
