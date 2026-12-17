@@ -89,7 +89,7 @@ function renderTarjetasFinanzas(d) {
   const SIN_TALLER = "Falta el taller: sin ventas ni cobros";
   const dinero = (v) => (conTaller ? formatearPrecioAdmin(v) : "—");
   tarjetasFinanzas(document.getElementById("grid-finanzas-flujo"), [
-    { icono: "⬇️", valor: conTaller ? formatearPrecioAdmin(f.entradas) : "—", etiqueta: "Entradas", detalle: `Taller ${dinero(f.cobradoTaller)} · Catálogo ${formatearPrecioAdmin(f.cobradoCatalogo)}` },
+    { icono: "⬇️", valor: conTaller ? formatearPrecioAdmin(f.entradas) : "—", etiqueta: "Entradas", detalle: `Taller ${dinero(f.cobradoTaller)} · Catálogo ${formatearPrecioAdmin(f.cobradoCatalogo)} · Vitrina ${formatearPrecioAdmin(f.cobradoVitrina || 0)}` },
     { icono: "⬆️", valor: formatearPrecioAdmin(f.salidas), etiqueta: "Salidas" },
     { icono: "🕯️", valor: formatearPrecioAdmin(f.comprasCera + f.comprasOtrosMateriales), etiqueta: "Compras de materiales", detalle: `Cera ${formatearPrecioAdmin(f.comprasCera)} · Otros ${formatearPrecioAdmin(f.comprasOtrosMateriales)}` },
     { icono: "👥", valor: formatearPrecioAdmin(f.pagosColaboradores), etiqueta: "Pagos a colaboradores" },
@@ -134,6 +134,15 @@ function renderTarjetasFinanzas(d) {
       ? { icono: "📈", valor: formatearDinero(r.utilidad), etiqueta: "Utilidad", color: colorSigno(r.utilidad), alerta: r.utilidad < 0 }
       : { icono: "📈", valor: "—", etiqueta: "Utilidad", detalle: SIN_TALLER },
     { icono: "％", valor: !conTaller || r.margen === null ? "—" : `${(r.margen * 100).toLocaleString("es-CO", { maximumFractionDigits: 1 })} %`, etiqueta: "Margen", detalle: !conTaller ? SIN_TALLER : r.margen === null ? "Sin ventas en el período" : "Utilidad ÷ ventas" },
+  ]);
+  // Vitrina aparte: para que el dueño vea cuánto vendió por este canal sin
+  // tener que restar Taller y Catálogo de las Entradas.
+  const porCategoriaVitrina = r.ventasVitrinaPorCategoria || [];
+  const detalleVitrina = porCategoriaVitrina.length
+    ? porCategoriaVitrina.map((c) => `${etiquetaCategoriaAdmin(c.categoria)} ${formatearPrecioAdmin(c.monto)}`).join(" · ")
+    : "Sin ventas de vitrina en el período";
+  tarjetasFinanzas(document.getElementById("grid-finanzas-vitrina"), [
+    { icono: "🛍️", valor: formatearPrecioAdmin(r.ventasVitrina || 0), etiqueta: "Ventas de vitrina", detalle: detalleVitrina },
   ]);
 }
 

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ventas de vitrina · Panel Dinar 3D Wax</title>
+<link rel="stylesheet" href="/css/estilos.css?v=5">
+<link rel="icon" href="/favicon.png" type="image/png">
+</head>
+<body>
+
+<div class="admin-layout">
+  <aside class="admin-sidebar">
+    <a href="/admin/index.html" class="admin-sidebar-marca">
+      <img src="/img/logo-dinar3dwax.png" alt="Dinar 3D Wax" class="logo-img">
+      <span class="subtitulo">Panel de administración</span>
+    </a>
+    <nav id="admin-sidebar-nav" class="admin-sidebar-nav"></nav>
+    <div class="admin-sidebar-pie">
+      <a href="/index.html" target="_blank" rel="noopener">Ver catálogo ↗</a>
+      <button type="button" id="btn-cerrar-sesion">Salir</button>
+    </div>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-cabecera-fila">
+      <h1 class="titulo-seccion" style="margin:0;">Ventas de vitrina</h1>
+      <button type="button" id="btn-mostrar-form" class="btn btn-dorado">+ Nueva venta</button>
+    </div>
+    <p style="color:var(--gris); font-size:0.85rem; margin-top:-6px;">
+      Ventas del mostrario del negocio (en persona), aparte de los pedidos del taller y del catálogo. Siempre se
+      registran ya pagadas: la fecha es la del mismo día de la venta y del cobro.
+    </p>
+
+    <form id="form-venta-vitrina" class="formulario-datos oculto" style="max-width:560px; margin-bottom:24px;">
+      <input type="hidden" id="venta-id">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div>
+          <label for="venta-fecha">Fecha</label>
+          <input type="date" id="venta-fecha" required>
+        </div>
+        <div>
+          <label for="venta-cliente">Cliente</label>
+          <input type="text" id="venta-cliente" placeholder="Nombre del cliente" required>
+        </div>
+      </div>
+
+      <label for="venta-descripcion" style="margin-top:14px;">Descripción</label>
+      <input type="text" id="venta-descripcion" placeholder="Ej: Anillo de plata con circón" required>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
+        <div>
+          <label for="venta-categoria">Categoría</label>
+          <select id="venta-categoria"></select>
+        </div>
+        <div>
+          <label for="venta-monto">Monto</label>
+          <input type="number" id="venta-monto" min="1" step="1" required>
+        </div>
+      </div>
+
+      <label for="venta-medio" style="margin-top:14px;">Medio de pago</label>
+      <select id="venta-medio"></select>
+
+      <label for="venta-notas" style="margin-top:14px;">Notas</label>
+      <textarea id="venta-notas" rows="2" placeholder="Opcional"></textarea>
+
+      <div style="display:flex; gap:10px; margin-top:20px;">
+        <button type="submit" class="btn btn-dorado">Guardar</button>
+        <button type="button" id="btn-cancelar-form" class="btn btn-borde">Cancelar</button>
+      </div>
+      <p id="mensaje-formulario" class="mensaje-admin"></p>
+    </form>
+
+    <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:12px;">
+      <div>
+        <label for="filtro-mes" style="display:block; font-size:0.78rem; color:var(--gris);">Mes</label>
+        <input type="month" id="filtro-mes">
+      </div>
+      <div>
+        <label for="filtro-categoria" style="display:block; font-size:0.78rem; color:var(--gris);">Categoría</label>
+        <select id="filtro-categoria"><option value="">Todas</option></select>
+      </div>
+      <div>
+        <label for="filtro-medio" style="display:block; font-size:0.78rem; color:var(--gris);">Medio de pago</label>
+        <select id="filtro-medio"><option value="">Todos</option></select>
+      </div>
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; padding-bottom:8px;">
+        <input type="checkbox" id="filtro-por-verificar" style="width:auto;"> Medio de pago por verificar
+      </label>
+    </div>
+
+    <div style="overflow-x:auto;">
+      <table class="tabla-admin">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Cliente</th>
+            <th>Descripción</th>
+            <th>Categoría</th>
+            <th>Medio de pago</th>
+            <th>Monto</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="cuerpo-tabla-vitrina"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="5" style="text-align:right; font-weight:600;">Total de lo mostrado</td>
+            <td id="total-vitrina" style="font-weight:600;"></td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <p id="mensaje-tabla" class="mensaje-admin"></p>
+  </main>
+</div>
+
+<script src="/admin/js/admin.js?v=7"></script>
+<script src="/admin/js/layout.js?v=8"></script>
+<script>
+let todasLasVentas = [];
+
+function formatearFechaCorta(iso) {
+  if (!iso) return '<span style="color:var(--gris);">Sin fecha</span>';
+  return new Date(iso + "T00:00:00").toLocaleDateString("es-CO", { dateStyle: "medium" });
+}
+
+function ventasFiltradas() {
+  const mes = document.getElementById("filtro-mes").value;
+  const categoria = document.getElementById("filtro-categoria").value;
+  const medio = document.getElementById("filtro-medio").value;
+  const porVerificar = document.getElementById("filtro-por-verificar").checked;
+  return todasLasVentas.filter((v) => {
+    if (mes && !v.fecha.startsWith(mes)) return false;
+    if (categoria && v.categoria !== categoria) return false;
+    if (medio && v.medioPago !== medio) return false;
+    if (porVerificar && v.medioPago !== "sin_dato") return false;
+    return true;
+  });
+}
+
+function filaVentaHTML(v) {
+  return `
+    <tr>
+      <td>${formatearFechaCorta(v.fecha)}</td>
+      <td>${escaparHtml(v.cliente)}</td>
+      <td>${escaparHtml(v.descripcion)}${v.notas ? `<br><span style="color:var(--gris); font-size:0.78rem;">${escaparHtml(v.notas)}</span>` : ""}</td>
+      <td>${escaparHtml(etiquetaCategoriaAdmin(v.categoria))}</td>
+      <td>${v.medioPago === "sin_dato" ? '<span style="color:#c0392b;">Por verificar</span>' : escaparHtml(etiquetaMedioPago(v.medioPago))}</td>
+      <td>${formatearPrecioAdmin(v.monto)}</td>
+      <td>
+        <div class="acciones-fila">
+          <button type="button" class="editar" data-id="${v.id}">Editar</button>
+          <button type="button" class="eliminar" data-id="${v.id}">Eliminar</button>
+        </div>
+      </td>
+    </tr>
+  `;
+}
+
+function renderizarTabla() {
+  const cuerpo = document.getElementById("cuerpo-tabla-vitrina");
+  const lista = ventasFiltradas();
+  document.getElementById("total-vitrina").textContent = formatearPrecioAdmin(lista.reduce((s, v) => s + v.monto, 0));
+  cuerpo.innerHTML = lista.length
+    ? lista.map(filaVentaHTML).join("")
+    : `<tr><td colspan="7" class="tabla-vacia">${todasLasVentas.length ? "Ninguna venta coincide con los filtros." : "Todavía no hay ventas de vitrina registradas."}</td></tr>`;
+}
+
+async function cargarTabla() {
+  const mensaje = document.getElementById("mensaje-tabla");
+  try {
+    const r = await fetch("/api/admin/ventas-vitrina");
+    if (r.status === 401) {
+      window.location.href = "/admin/login.html";
+      return;
+    }
+    const datos = await r.json();
+    if (!r.ok) throw new Error(datos.error || "No se pudo cargar");
+    todasLasVentas = datos;
+    renderizarTabla();
+  } catch (err) {
+    mensaje.textContent = "No se pudieron cargar las ventas de vitrina.";
+    mensaje.className = "mensaje-admin error";
+  }
+}
+
+function mostrarFormulario(venta) {
+  const form = document.getElementById("form-venta-vitrina");
+  form.classList.remove("oculto");
+  document.getElementById("mensaje-formulario").textContent = "";
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+
+  document.getElementById("venta-id").value = venta ? venta.id : "";
+  document.getElementById("venta-fecha").value = venta ? venta.fecha : hoy;
+  document.getElementById("venta-cliente").value = venta ? venta.cliente : "";
+  document.getElementById("venta-descripcion").value = venta ? venta.descripcion : "";
+  document.getElementById("venta-categoria").value = venta ? venta.categoria : TIPOS_PRODUCTO[0].valor;
+  document.getElementById("venta-monto").value = venta ? venta.monto : "";
+  document.getElementById("venta-medio").value = venta ? venta.medioPago : "efectivo";
+  document.getElementById("venta-notas").value = venta ? venta.notas : "";
+  form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function ocultarFormulario() {
+  document.getElementById("form-venta-vitrina").classList.add("oculto");
+}
+
+document.getElementById("venta-categoria").innerHTML = TIPOS_PRODUCTO.map((t) => `<option value="${t.valor}">${t.etiqueta}</option>`).join("");
+document.getElementById("venta-medio").innerHTML = opcionesMedioPagoHTML();
+document.getElementById("filtro-categoria").innerHTML += TIPOS_PRODUCTO.map((t) => `<option value="${t.valor}">${t.etiqueta}</option>`).join("");
+document.getElementById("filtro-medio").innerHTML += opcionesMedioPagoHTML();
+
+document.getElementById("btn-mostrar-form").addEventListener("click", () => mostrarFormulario(null));
+document.getElementById("btn-cancelar-form").addEventListener("click", ocultarFormulario);
+for (const id of ["filtro-mes", "filtro-categoria", "filtro-medio", "filtro-por-verificar"]) {
+  document.getElementById(id).addEventListener("change", renderizarTabla);
+}
+
+document.getElementById("form-venta-vitrina").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const mensaje = document.getElementById("mensaje-formulario");
+  const id = document.getElementById("venta-id").value;
+  const datos = {
+    fecha: document.getElementById("venta-fecha").value,
+    cliente: document.getElementById("venta-cliente").value.trim(),
+    descripcion: document.getElementById("venta-descripcion").value.trim(),
+    categoria: document.getElementById("venta-categoria").value,
+    monto: parseFloat(document.getElementById("venta-monto").value),
+    medioPago: document.getElementById("venta-medio").value,
+    notas: document.getElementById("venta-notas").value.trim(),
+  };
+  try {
+    const r = await fetch(id ? `/api/admin/ventas-vitrina?id=${id}` : "/api/admin/ventas-vitrina", {
+      method: id ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(datos),
+    });
+    const resultado = await r.json();
+    if (!r.ok) throw new Error(resultado.error || "No se pudo guardar");
+    ocultarFormulario();
+    await cargarTabla();
+  } catch (err) {
+    mensaje.textContent = err.message;
+    mensaje.className = "mensaje-admin error";
+  }
+});
+
+document.getElementById("cuerpo-tabla-vitrina").addEventListener("click", async (e) => {
+  const botonEditar = e.target.closest("button.editar");
+  if (botonEditar) {
+    const venta = todasLasVentas.find((v) => v.id === Number(botonEditar.getAttribute("data-id")));
+    if (venta) mostrarFormulario(venta);
+    return;
+  }
+  const botonEliminar = e.target.closest("button.eliminar");
+  if (botonEliminar) {
+    if (!confirm("¿Eliminar esta venta de vitrina?")) return;
+    try {
+      const r = await fetch(`/api/admin/ventas-vitrina?id=${botonEliminar.getAttribute("data-id")}`, { method: "DELETE" });
+      if (!r.ok) throw new Error("fallo al eliminar");
+      cargarTabla();
+    } catch (err) {
+      alert("No se pudo eliminar la venta.");
+    }
+  }
+});
+
+renderAdminSidebar("ventas-vitrina");
+cargarTabla();
+</script>
+</body>
+</html>

@@ -191,3 +191,20 @@ ALTER TABLE gastos ADD CONSTRAINT gastos_tipo_check CHECK (tipo IN ('fijo', 'caj
 ALTER TABLE materiales ADD COLUMN IF NOT EXISTS es_cera BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE materiales ADD COLUMN IF NOT EXISTS medio_pago TEXT NOT NULL DEFAULT 'sin_dato'
   CHECK (medio_pago IN ('efectivo', 'transferencia', 'consignacion', 'tarjeta', 'sin_dato'));
+
+-- Ventas de vitrina: ventas de mostrario (en persona, no del catálogo ni del
+-- taller). Siempre se pagan de una vez (no hay estado pendiente): fecha es
+-- a la vez la fecha de la venta y la del cobro.
+CREATE TABLE IF NOT EXISTS ventas_vitrina (
+  id SERIAL PRIMARY KEY,
+  fecha DATE NOT NULL,
+  cliente TEXT NOT NULL DEFAULT '',
+  descripcion TEXT NOT NULL,
+  categoria TEXT NOT NULL CHECK (categoria IN ('anillos', 'dijes', 'aretes', 'cadenas', 'pulseras')),
+  medio_pago TEXT NOT NULL DEFAULT 'sin_dato'
+    CHECK (medio_pago IN ('efectivo', 'transferencia', 'consignacion', 'tarjeta', 'sin_dato')),
+  monto NUMERIC(12, 2) NOT NULL CHECK (monto > 0),
+  notas TEXT NOT NULL DEFAULT '',
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);

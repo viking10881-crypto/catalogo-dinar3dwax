@@ -68,6 +68,8 @@
     <div id="grid-finanzas-medios" class="grid-stats"></div>
     <p style="font-weight:600; margin:18px 0 8px;">📊 Rentabilidad</p>
     <div id="grid-finanzas-rentabilidad" class="grid-stats"></div>
+    <p style="font-weight:600; margin:18px 0 8px;">🛍️ Vitrina <span style="font-weight:400; color:var(--gris);">(ventas de mostrario, ya incluidas en Entradas y Ventas)</span></p>
+    <div id="grid-finanzas-vitrina" class="grid-stats"></div>
 
     <div class="grid-graficas fila-ancha" id="contenedor-graficas-finanzas" style="display:none; margin-top:20px;">
       <div class="tarjeta-grafica">
@@ -317,9 +319,9 @@ window.echartsListo = new Promise((resolver) => { window.__echartsCargado = reso
 </script>
 <script async src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js" onload="__echartsCargado()" onerror="__echartsCargado()"></script>
 <script src="/admin/js/admin.js?v=7"></script>
-<script src="/admin/js/layout.js?v=7"></script>
+<script src="/admin/js/layout.js?v=8"></script>
 <script src="/admin/js/graficas.js?v=8"></script>
-<script src="/admin/js/finanzas.js?v=6"></script>
+<script src="/admin/js/finanzas.js?v=7"></script>
 <script>
 async function cargarStats() {
   const grid = document.getElementById("grid-stats");

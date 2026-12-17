@@ -66,6 +66,14 @@ import {
   validarGasto,
   MEDIOS_PAGO,
 } from "../../lib/gastos.js";
+import {
+  listarVentasVitrina,
+  obtenerVentaVitrina,
+  crearVentaVitrina,
+  actualizarVentaVitrina,
+  eliminarVentaVitrina,
+  validarVentaVitrina,
+} from "../../lib/ventasVitrina.js";
 import { validarRango, cargarMovimientosAdmin, calcularFinanzas } from "../../lib/finanzas.js";
 import { generarInformeContador } from "../../lib/informeContador.js";
 
@@ -922,6 +930,67 @@ async function manejarGastos(req, res) {
   }
 }
 
+async function manejarVentasVitrina(req, res) {
+  if (!requiereAdmin(req, res)) return;
+
+  const idQuery = req.query.id;
+
+  try {
+    if (!idQuery) {
+      if (req.method === "GET") {
+        res.status(200).json(await listarVentasVitrina());
+        return;
+      }
+      if (req.method === "POST") {
+        const { datos, errores } = validarVentaVitrina(req.body || {});
+        if (errores.length > 0) {
+          res.status(400).json({ error: errores.join(". ") });
+          return;
+        }
+        res.status(201).json({ ok: true, id: await crearVentaVitrina(datos) });
+        return;
+      }
+      res.status(405).json({ error: "Método no permitido" });
+      return;
+    }
+
+    const id = Number(idQuery);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: "Id inválido" });
+      return;
+    }
+    const existente = await obtenerVentaVitrina(id);
+    if (!existente) {
+      res.status(404).json({ error: "Venta no encontrada" });
+      return;
+    }
+
+    if (req.method === "GET") {
+      res.status(200).json(existente);
+      return;
+    }
+    if (req.method === "PUT") {
+      const { datos, errores } = validarVentaVitrina(req.body || {});
+      if (errores.length > 0) {
+        res.status(400).json({ error: errores.join(". ") });
+        return;
+      }
+      await actualizarVentaVitrina(id, datos);
+      res.status(200).json({ ok: true });
+      return;
+    }
+    if (req.method === "DELETE") {
+      await eliminarVentaVitrina(id);
+      res.status(200).json({ ok: true });
+      return;
+    }
+    res.status(405).json({ error: "Método no permitido" });
+  } catch (err) {
+    console.error("Error gestionando ventas de vitrina:", err);
+    res.status(500).json({ error: "No se pudo completar la acción sobre la venta" });
+  }
+}
+
 /** Ventas, cera y cobros del taller por día, para el rango pedido (ver manejarFinanzas y manejarInformeContador). */
 async function obtenerFinanzasDelTaller(desde, hasta) {
   if (!process.env.DINAR3DWAX_API_URL || !process.env.CATALOGO_INTEGRACION_SECRET) {
@@ -1185,6 +1254,8 @@ export default async function handler(req, res) {
       return manejarSolicitudes(req, res);
     case "gastos":
       return manejarGastos(req, res);
+    case "ventas-vitrina":
+      return manejarVentasVitrina(req, res);
     case "finanzas":
       return manejarFinanzas(req, res);
     case "pedidos-taller":

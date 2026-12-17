@@ -17,6 +17,7 @@ const SECCIONES_ADMIN = [
   { id: "materiales", etiqueta: "🧱 Materiales", href: "/admin/materiales.html" },
   { id: "pagos", etiqueta: "💵 Pagos", href: "/admin/pagos.html" },
   { id: "gastos", etiqueta: "💸 Gastos", href: "/admin/gastos.html" },
+  { id: "ventas-vitrina", etiqueta: "🛍️ Ventas vitrina", href: "/admin/ventas-vitrina.html" },
   { id: "configuracion", etiqueta: "⚙️ Configuración", href: "/admin/configuracion.html" },
 ];
 
