@@ -195,12 +195,16 @@ ALTER TABLE materiales ADD COLUMN IF NOT EXISTS medio_pago TEXT NOT NULL DEFAULT
 -- Ventas de vitrina: ventas de mostrario (en persona, no del catálogo ni del
 -- taller). Siempre se pagan de una vez (no hay estado pendiente): fecha es
 -- a la vez la fecha de la venta y la del cobro.
+-- categoria es libre (hay demasiados tipos de pieza/servicio para una lista
+-- fija): anillos/dijes/aretes/cadenas/pulseras siguen apareciendo como
+-- sugerencia en el formulario, pero no son obligatorios.
 CREATE TABLE IF NOT EXISTS ventas_vitrina (
   id SERIAL PRIMARY KEY,
   fecha DATE NOT NULL,
   cliente TEXT NOT NULL DEFAULT '',
   descripcion TEXT NOT NULL,
-  categoria TEXT NOT NULL CHECK (categoria IN ('anillos', 'dijes', 'aretes', 'cadenas', 'pulseras')),
+  categoria TEXT NOT NULL,
+  servicios TEXT NOT NULL DEFAULT '',
   medio_pago TEXT NOT NULL DEFAULT 'sin_dato'
     CHECK (medio_pago IN ('efectivo', 'transferencia', 'consignacion', 'tarjeta', 'sin_dato')),
   monto NUMERIC(12, 2) NOT NULL CHECK (monto > 0),
@@ -208,3 +212,8 @@ CREATE TABLE IF NOT EXISTS ventas_vitrina (
   creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
   actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- La base ya creada con la versión anterior tenía la categoría limitada a
+-- tipo de pieza: se libera y se agrega la columna servicios.
+ALTER TABLE ventas_vitrina DROP CONSTRAINT IF EXISTS ventas_vitrina_categoria_check;
+ALTER TABLE ventas_vitrina ADD COLUMN IF NOT EXISTS servicios TEXT NOT NULL DEFAULT '';

@@ -51,13 +51,17 @@
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
         <div>
           <label for="venta-categoria">Categoría</label>
-          <select id="venta-categoria"></select>
+          <input type="text" id="venta-categoria" list="sugerencias-categoria-vitrina" placeholder="Ej: Anillos, Domicilio, Diseño..." required>
+          <datalist id="sugerencias-categoria-vitrina"></datalist>
         </div>
         <div>
           <label for="venta-monto">Monto</label>
           <input type="number" id="venta-monto" min="1" step="1" required>
         </div>
       </div>
+
+      <label for="venta-servicios" style="margin-top:14px;">Servicios</label>
+      <input type="text" id="venta-servicios" placeholder="Opcional: domicilio, diseño, empaque...">
 
       <label for="venta-medio" style="margin-top:14px;">Medio de pago</label>
       <select id="venta-medio"></select>
@@ -98,6 +102,7 @@
             <th>Cliente</th>
             <th>Descripción</th>
             <th>Categoría</th>
+            <th>Servicios</th>
             <th>Medio de pago</th>
             <th>Monto</th>
             <th>Acciones</th>
@@ -106,7 +111,7 @@
         <tbody id="cuerpo-tabla-vitrina"></tbody>
         <tfoot>
           <tr>
-            <td colspan="5" style="text-align:right; font-weight:600;">Total de lo mostrado</td>
+            <td colspan="6" style="text-align:right; font-weight:600;">Total de lo mostrado</td>
             <td id="total-vitrina" style="font-weight:600;"></td>
             <td></td>
           </tr>
@@ -148,6 +153,7 @@ function filaVentaHTML(v) {
       <td>${escaparHtml(v.cliente)}</td>
       <td>${escaparHtml(v.descripcion)}${v.notas ? `<br><span style="color:var(--gris); font-size:0.78rem;">${escaparHtml(v.notas)}</span>` : ""}</td>
       <td>${escaparHtml(etiquetaCategoriaAdmin(v.categoria))}</td>
+      <td>${v.servicios ? escaparHtml(v.servicios) : '<span style="color:var(--gris);">—</span>'}</td>
       <td>${v.medioPago === "sin_dato" ? '<span style="color:#c0392b;">Por verificar</span>' : escaparHtml(etiquetaMedioPago(v.medioPago))}</td>
       <td>${formatearPrecioAdmin(v.monto)}</td>
       <td>
@@ -166,7 +172,7 @@ function renderizarTabla() {
   document.getElementById("total-vitrina").textContent = formatearPrecioAdmin(lista.reduce((s, v) => s + v.monto, 0));
   cuerpo.innerHTML = lista.length
     ? lista.map(filaVentaHTML).join("")
-    : `<tr><td colspan="7" class="tabla-vacia">${todasLasVentas.length ? "Ninguna venta coincide con los filtros." : "Todavía no hay ventas de vitrina registradas."}</td></tr>`;
+    : `<tr><td colspan="8" class="tabla-vacia">${todasLasVentas.length ? "Ninguna venta coincide con los filtros." : "Todavía no hay ventas de vitrina registradas."}</td></tr>`;
 }
 
 async function cargarTabla() {
@@ -180,6 +186,7 @@ async function cargarTabla() {
     const datos = await r.json();
     if (!r.ok) throw new Error(datos.error || "No se pudo cargar");
     todasLasVentas = datos;
+    actualizarCategoriasFiltro();
     renderizarTabla();
   } catch (err) {
     mensaje.textContent = "No se pudieron cargar las ventas de vitrina.";
@@ -197,7 +204,8 @@ function mostrarFormulario(venta) {
   document.getElementById("venta-fecha").value = venta ? venta.fecha : hoy;
   document.getElementById("venta-cliente").value = venta ? venta.cliente : "";
   document.getElementById("venta-descripcion").value = venta ? venta.descripcion : "";
-  document.getElementById("venta-categoria").value = venta ? venta.categoria : TIPOS_PRODUCTO[0].valor;
+  document.getElementById("venta-categoria").value = venta ? venta.categoria : "";
+  document.getElementById("venta-servicios").value = venta ? venta.servicios : "";
   document.getElementById("venta-monto").value = venta ? venta.monto : "";
   document.getElementById("venta-medio").value = venta ? venta.medioPago : "efectivo";
   document.getElementById("venta-notas").value = venta ? venta.notas : "";
@@ -208,9 +216,23 @@ function ocultarFormulario() {
   document.getElementById("form-venta-vitrina").classList.add("oculto");
 }
 
-document.getElementById("venta-categoria").innerHTML = TIPOS_PRODUCTO.map((t) => `<option value="${t.valor}">${t.etiqueta}</option>`).join("");
+// Categoría es texto libre (hay demasiados tipos de pieza/servicio para una
+// lista fija); TIPOS_PRODUCTO y lo ya usado antes solo quedan de sugerencia.
+function actualizarCategoriasFiltro() {
+  const anterior = document.getElementById("filtro-categoria").value;
+  const usadas = [...new Set(todasLasVentas.map((v) => v.categoria))].sort((a, b) =>
+    etiquetaCategoriaAdmin(a).localeCompare(etiquetaCategoriaAdmin(b), "es")
+  );
+  document.getElementById("filtro-categoria").innerHTML =
+    '<option value="">Todas</option>' +
+    usadas.map((c) => `<option value="${escaparHtml(c)}">${escaparHtml(etiquetaCategoriaAdmin(c))}</option>`).join("");
+  document.getElementById("filtro-categoria").value = usadas.includes(anterior) ? anterior : "";
+
+  const sugerencias = [...new Set([...TIPOS_PRODUCTO.map((t) => t.etiqueta), ...usadas.map((c) => etiquetaCategoriaAdmin(c))])];
+  document.getElementById("sugerencias-categoria-vitrina").innerHTML = sugerencias.map((e) => `<option value="${escaparHtml(e)}">`).join("");
+}
+actualizarCategoriasFiltro();
 document.getElementById("venta-medio").innerHTML = opcionesMedioPagoHTML();
-document.getElementById("filtro-categoria").innerHTML += TIPOS_PRODUCTO.map((t) => `<option value="${t.valor}">${t.etiqueta}</option>`).join("");
 document.getElementById("filtro-medio").innerHTML += opcionesMedioPagoHTML();
 
 document.getElementById("btn-mostrar-form").addEventListener("click", () => mostrarFormulario(null));
@@ -227,7 +249,8 @@ document.getElementById("form-venta-vitrina").addEventListener("submit", async (
     fecha: document.getElementById("venta-fecha").value,
     cliente: document.getElementById("venta-cliente").value.trim(),
     descripcion: document.getElementById("venta-descripcion").value.trim(),
-    categoria: document.getElementById("venta-categoria").value,
+    categoria: document.getElementById("venta-categoria").value.trim(),
+    servicios: document.getElementById("venta-servicios").value.trim(),
     monto: parseFloat(document.getElementById("venta-monto").value),
     medioPago: document.getElementById("venta-medio").value,
     notas: document.getElementById("venta-notas").value.trim(),
