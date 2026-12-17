@@ -78,6 +78,10 @@
 
     <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:12px;">
       <div>
+        <label for="filtro-busqueda" style="display:block; font-size:0.78rem; color:var(--gris);">Buscar</label>
+        <input type="text" id="filtro-busqueda" placeholder="Ej: diseño, domicilio..." style="min-width:200px;">
+      </div>
+      <div>
         <label for="filtro-mes" style="display:block; font-size:0.78rem; color:var(--gris);">Mes</label>
         <input type="month" id="filtro-mes">
       </div>
@@ -133,11 +137,16 @@ function formatearFechaCorta(iso) {
 }
 
 function ventasFiltradas() {
+  const busqueda = document.getElementById("filtro-busqueda").value.trim().toLowerCase();
   const mes = document.getElementById("filtro-mes").value;
   const categoria = document.getElementById("filtro-categoria").value;
   const medio = document.getElementById("filtro-medio").value;
   const porVerificar = document.getElementById("filtro-por-verificar").checked;
   return todasLasVentas.filter((v) => {
+    if (busqueda) {
+      const texto = `${v.descripcion} ${v.categoria} ${v.servicios} ${v.cliente} ${v.notas}`.toLowerCase();
+      if (!texto.includes(busqueda)) return false;
+    }
     if (mes && !v.fecha.startsWith(mes)) return false;
     if (categoria && v.categoria !== categoria) return false;
     if (medio && v.medioPago !== medio) return false;
@@ -240,6 +249,7 @@ document.getElementById("btn-cancelar-form").addEventListener("click", ocultarFo
 for (const id of ["filtro-mes", "filtro-categoria", "filtro-medio", "filtro-por-verificar"]) {
   document.getElementById(id).addEventListener("change", renderizarTabla);
 }
+document.getElementById("filtro-busqueda").addEventListener("input", renderizarTabla);
 
 document.getElementById("form-venta-vitrina").addEventListener("submit", async (e) => {
   e.preventDefault();
