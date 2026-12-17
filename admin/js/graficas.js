@@ -579,6 +579,7 @@ const COLOR_GASTO_MATERIALES = "#8c7346";
 const COLOR_GASTO_COLABORADORES = "#d9bd76";
 const COLOR_GASTO_CERA = "#b8963e";
 const COLOR_GASTO_NEGOCIO = "#5b4a2e";
+const COLOR_VITRINA_GRAFICA = "#a0527a";
 let datosConsumo = null;
 let periodoConsumo = "semana";
 

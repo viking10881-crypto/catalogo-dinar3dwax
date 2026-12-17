@@ -154,8 +154,8 @@ function cubosFinanzas(dias) {
   const porMes = new Map();
   for (const d of dias) {
     const clave = d.fecha.slice(0, 7);
-    const c = porMes.get(clave) || { etiqueta: new Date(`${clave}-01T00:00:00`).toLocaleDateString("es-CO", { month: "short", year: "2-digit" }), entradas: 0, salidas: 0, flujoNeto: 0, ventas: 0, costoProduccion: 0, gastosOperativos: 0, utilidad: 0 };
-    for (const k of ["entradas", "salidas", "flujoNeto", "ventas", "costoProduccion", "gastosOperativos", "utilidad"]) c[k] += d[k];
+    const c = porMes.get(clave) || { etiqueta: new Date(`${clave}-01T00:00:00`).toLocaleDateString("es-CO", { month: "short", year: "2-digit" }), entradas: 0, salidas: 0, flujoNeto: 0, ventas: 0, costoProduccion: 0, gastosOperativos: 0, utilidad: 0, ventasVitrina: 0 };
+    for (const k of ["entradas", "salidas", "flujoNeto", "ventas", "costoProduccion", "gastosOperativos", "utilidad", "ventasVitrina"]) c[k] += d[k];
     porMes.set(clave, c);
   }
   return [...porMes.values()];
@@ -175,7 +175,7 @@ function opcionesGraficaFinanzas(cubos, barras, linea) {
     yAxis: { type: "value", axisLabel: { ...EJE_TEXTO, formatter: (v) => formatearDinero(v) }, splitLine: LINEA_GRILLA },
     series: [
       ...barras.map((b) => ({ name: b.nombre, type: "bar", data: cubos.map((c) => c[b.campo]), itemStyle: { color: b.color, borderRadius: [3, 3, 0, 0] }, barMaxWidth: 18 })),
-      { name: linea.nombre, type: "line", data: cubos.map((c) => c[linea.campo]), itemStyle: { color: "#14120f" }, lineStyle: { width: 2 }, symbolSize: 5 },
+      ...(linea ? [{ name: linea.nombre, type: "line", data: cubos.map((c) => c[linea.campo]), itemStyle: { color: "#14120f" }, lineStyle: { width: 2 }, symbolSize: 5 }] : []),
     ],
   };
 }
@@ -186,6 +186,7 @@ function dibujarGraficasFinanzas(d) {
   const porMes = d.dias.length > 62;
   document.getElementById("subtitulo-finanzas-flujo").textContent = porMes ? "Entradas, salidas y neto por mes" : "Entradas, salidas y neto por día";
   document.getElementById("subtitulo-finanzas-utilidad").textContent = porMes ? "Ventas, costos y utilidad por mes" : "Ventas, costos y utilidad por día";
+  document.getElementById("subtitulo-finanzas-vitrina").textContent = porMes ? "Ventas de vitrina por mes" : "Ventas de vitrina por día";
 
   obtenerInstancia("grafica-finanzas-flujo")?.setOption(
     opcionesGraficaFinanzas(
@@ -208,6 +209,10 @@ function dibujarGraficasFinanzas(d) {
       ],
       { nombre: "Utilidad", campo: "utilidad" }
     ),
+    true
+  );
+  obtenerInstancia("grafica-finanzas-vitrina")?.setOption(
+    opcionesGraficaFinanzas(cubos, [{ nombre: "Ventas vitrina", campo: "ventasVitrina", color: COLOR_VITRINA_GRAFICA }]),
     true
   );
 }
