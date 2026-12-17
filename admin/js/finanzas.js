@@ -141,8 +141,14 @@ function renderTarjetasFinanzas(d) {
   const detalleVitrina = porCategoriaVitrina.length
     ? porCategoriaVitrina.map((c) => `${etiquetaCategoriaAdmin(c.categoria)} ${formatearPrecioAdmin(c.monto)}`).join(" · ")
     : "Sin ventas de vitrina en el período";
+  const porServicioVitrina = r.ventasVitrinaPorServicio || [];
+  const totalServiciosVitrina = porServicioVitrina.reduce((s, c) => s + c.monto, 0);
+  const detalleServicios = porServicioVitrina.length
+    ? porServicioVitrina.map((c) => `${escaparHtml(c.servicio)} ${formatearPrecioAdmin(c.monto)}`).join(" · ")
+    : "Ninguna venta con servicio anotado en el período";
   tarjetasFinanzas(document.getElementById("grid-finanzas-vitrina"), [
     { icono: "🛍️", valor: formatearPrecioAdmin(r.ventasVitrina || 0), etiqueta: "Ventas de vitrina", detalle: detalleVitrina },
+    { icono: "🛠️", valor: formatearPrecioAdmin(totalServiciosVitrina), etiqueta: "Vitrina con servicio", detalle: detalleServicios },
   ]);
 }
 
