@@ -8,9 +8,50 @@
  * y finanzas.js (rangoDePeriodo, formatearFechaFinanzas).
  */
 let solicitudPedidosTaller = 0;
+// Todas las filas del rango cargado; el filtro de medio solo cambia cuáles
+// se muestran en la tabla (las tarjetas siempre suman el rango completo).
+let pagosTallerCargados = [];
+let medioFiltroTaller = "todos";
+
+/** "efectivo", "transferencia" u "otros" (consignación, tarjeta, sin dato). */
+function grupoMedio(medio) {
+  return medio === "efectivo" || medio === "transferencia" ? medio : "otros";
+}
 
 function formatOT(id) {
   return `OT-${String(id).padStart(4, "0")}`;
+}
+
+function renderTarjetasMediosTaller(pagos) {
+  const suma = { efectivo: { monto: 0, cantidad: 0 }, transferencia: { monto: 0, cantidad: 0 }, otros: { monto: 0, cantidad: 0 } };
+  for (const p of pagos) {
+    const g = suma[grupoMedio(p.medioPago)];
+    g.monto += Number(p.monto) || 0;
+    g.cantidad += 1;
+  }
+  const textoPagos = (n) => `${n.toLocaleString("es-CO")} pago${n === 1 ? "" : "s"}`;
+  const tarjetas = [
+    { icono: "💵", valor: formatearPrecioAdmin(suma.efectivo.monto), etiqueta: "Efectivo", detalle: textoPagos(suma.efectivo.cantidad) },
+    { icono: "🏦", valor: formatearPrecioAdmin(suma.transferencia.monto), etiqueta: "Transferencias", detalle: textoPagos(suma.transferencia.cantidad) },
+  ];
+  // Solo si hay: consignación, tarjeta o pagos viejos sin medio registrado.
+  if (suma.otros.cantidad > 0) {
+    tarjetas.push({ icono: "❔", valor: formatearPrecioAdmin(suma.otros.monto), etiqueta: "Otros medios", detalle: `${textoPagos(suma.otros.cantidad)} · consignación, tarjeta o sin dato` });
+  }
+  tarjetasFinanzas(document.getElementById("grid-pedidos-taller-medios"), tarjetas);
+}
+
+/** Pinta la tabla con el filtro de medio actual sobre lo ya cargado. */
+function aplicarFiltroMedioTaller() {
+  const filas = medioFiltroTaller === "todos" ? pagosTallerCargados : pagosTallerCargados.filter((p) => grupoMedio(p.medioPago) === medioFiltroTaller);
+  const total = filas.reduce((s, p) => s + (Number(p.monto) || 0), 0);
+  document.getElementById("pedidos-taller-conteo").textContent =
+    pagosTallerCargados.length === 0 ? "" : `${filas.length.toLocaleString("es-CO")} pago${filas.length === 1 ? "" : "s"} · ${formatearPrecioAdmin(total)}`;
+  document.getElementById("pedidos-taller-vacio").textContent =
+    medioFiltroTaller === "todos" || pagosTallerCargados.length === 0
+      ? "No hay pagos del taller en este rango."
+      : "No hay pagos con este medio en el rango elegido.";
+  renderPedidosTaller(filas);
 }
 
 function renderPedidosTaller(pedidos) {
@@ -56,7 +97,9 @@ async function cargarPedidosTaller(desde, hasta) {
     } else {
       mensaje.textContent = "";
     }
-    renderPedidosTaller(datos.pedidos || []);
+    pagosTallerCargados = datos.pedidos || [];
+    renderTarjetasMediosTaller(pagosTallerCargados);
+    aplicarFiltroMedioTaller();
   } catch (err) {
     if (idSolicitud !== solicitudPedidosTaller) return;
     mensaje.textContent = `No se pudieron cargar los pedidos del taller: ${err.message}`;
@@ -92,6 +135,14 @@ function iniciarPedidosTaller() {
       return;
     }
     cargarPedidosTaller(inputDesde.value, inputHasta.value);
+  });
+
+  document.getElementById("filtro-medio-pedidos-taller").addEventListener("click", (e) => {
+    const boton = e.target.closest("button[data-medio]");
+    if (!boton) return;
+    e.currentTarget.querySelectorAll("button").forEach((b) => b.classList.toggle("activo", b === boton));
+    medioFiltroTaller = boton.getAttribute("data-medio");
+    aplicarFiltroMedioTaller();
   });
 
   const { desde, hasta } = rangoDePeriodo("mes");

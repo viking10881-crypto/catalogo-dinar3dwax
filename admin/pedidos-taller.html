@@ -48,6 +48,19 @@
       </div>
     </div>
     <p id="pedidos-taller-mensaje" class="mensaje-admin"></p>
+    <!-- Totales del período por medio de pago (todas las filas del rango,
+         sin importar el filtro de medio de abajo). -->
+    <div id="grid-pedidos-taller-medios" class="grid-stats" style="margin-bottom:16px;"></div>
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:12px;">
+      <span style="color:var(--gris); font-size:0.85rem;">Medio de pago:</span>
+      <div class="filtro-rango" id="filtro-medio-pedidos-taller" role="group" aria-label="Filtrar por medio de pago" style="margin:0;">
+        <button type="button" data-medio="todos" class="activo">Todos</button>
+        <button type="button" data-medio="efectivo">Efectivo</button>
+        <button type="button" data-medio="transferencia">Transferencia</button>
+        <button type="button" data-medio="otros">Otros</button>
+      </div>
+      <span id="pedidos-taller-conteo" style="color:var(--gris); font-size:0.85rem;"></span>
+    </div>
     <div style="overflow-x:auto;">
       <table class="tabla-admin">
         <thead>
@@ -63,7 +76,7 @@
 <script src="/admin/js/admin.js?v=7"></script>
 <script src="/admin/js/layout.js?v=8"></script>
 <script src="/admin/js/finanzas.js?v=7"></script>
-<script src="/admin/js/pedidos-taller.js?v=1"></script>
+<script src="/admin/js/pedidos-taller.js?v=2"></script>
 <script>
 renderAdminSidebar("pedidos-taller");
 iniciarPedidosTaller();
