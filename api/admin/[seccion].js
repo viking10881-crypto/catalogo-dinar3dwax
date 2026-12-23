@@ -48,6 +48,7 @@ import {
   obtenerPago,
   crearPago,
   eliminarPago,
+  actualizarFechaPago,
 } from "../../lib/pagos.js";
 import {
   listarSolicitudesDiseno,
@@ -804,6 +805,26 @@ async function manejarPagos(req, res) {
     } catch (err) {
       console.error("Error eliminando pago:", err);
       res.status(500).json({ error: "No se pudo eliminar el pago" });
+    }
+    return;
+  }
+
+  // Solo la fecha: para ponérsela a un pago que quedó "Sin fecha".
+  if (req.method === "PATCH") {
+    const fecha = String((req.body || {}).fecha || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || Number.isNaN(Date.parse(fecha))) {
+      res.status(400).json({ error: "Fecha inválida" });
+      return;
+    }
+    try {
+      if (!(await actualizarFechaPago(id, fecha))) {
+        res.status(404).json({ error: "Pago no encontrado" });
+        return;
+      }
+      res.status(200).json({ ok: true });
+    } catch (err) {
+      console.error("Error actualizando fecha del pago:", err);
+      res.status(500).json({ error: "No se pudo guardar la fecha" });
     }
     return;
   }

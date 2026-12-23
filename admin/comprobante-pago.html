@@ -169,7 +169,7 @@ async function cargar() {
       ? `${pago.trabajadorBancoNombre} · ${pago.trabajadorBancoTipoCuenta || ""} ${pago.trabajadorBancoNumeroCuenta || ""}`
       : "—";
     document.getElementById("dato-concepto").textContent = pago.concepto || "—";
-    document.getElementById("dato-fecha").textContent = formatearFechaCorta(pago.fecha);
+    document.getElementById("dato-fecha").textContent = pago.fecha ? formatearFechaCorta(pago.fecha) : "Sin fecha";
     document.getElementById("dato-metodo").textContent = pago.metodoPago || "—";
     document.getElementById("dato-monto").textContent = formatearPrecioAdmin(pago.monto);
 

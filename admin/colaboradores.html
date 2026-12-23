@@ -31,6 +31,9 @@
       Diseñadores y demás personas a quienes se les paga por sus servicios. Haz clic en una tarjeta para ver su perfil, su historial de pagos y generar comprobantes.
     </p>
 
+    <p style="font-weight:600; margin:18px 0 8px;">🎨 Pagado a diseñadores <span style="font-weight:400; color:var(--gris);">(todos los pagos registrados a colaboradores con rol Diseñador)</span></p>
+    <div id="grid-resumen-disenadores" class="grid-stats" style="margin-bottom:20px;"></div>
+
     <form id="form-colaborador" class="formulario-datos oculto" style="max-width:560px; margin-bottom:24px;">
       <input type="hidden" id="colaborador-id">
 
@@ -116,6 +119,7 @@
 
 <script src="/admin/js/admin.js?v=7"></script>
 <script src="/admin/js/layout.js?v=8"></script>
+<script src="/admin/js/finanzas.js?v=7"></script>
 <script>
 let todosLosColaboradores = [];
 let fotoSubidaUrl = "";
@@ -152,16 +156,61 @@ function renderizarGrid() {
   grid.innerHTML = todosLosColaboradores.map(tarjetaColaboradorHTML).join("");
 }
 
+/** Tarjetas de arriba: total pagado a los diseñadores y cuánto a cada uno. */
+function renderResumenDisenadores(pagos) {
+  const grid = document.getElementById("grid-resumen-disenadores");
+  const disenadores = new Map(
+    todosLosColaboradores.filter((c) => c.rol === "Diseñador").map((c) => [c.id, { nombre: c.nombre, monto: 0, cantidad: 0, sinFecha: 0 }])
+  );
+  let total = 0;
+  let cantidad = 0;
+  let sinFecha = 0;
+  for (const p of pagos) {
+    const d = disenadores.get(p.trabajadorId);
+    if (!d) continue;
+    d.monto += Number(p.monto) || 0;
+    d.cantidad += 1;
+    total += Number(p.monto) || 0;
+    cantidad += 1;
+    if (!p.fecha) {
+      d.sinFecha += 1;
+      sinFecha += 1;
+    }
+  }
+  const textoPagos = (n) => `${n.toLocaleString("es-CO")} pago${n === 1 ? "" : "s"}`;
+  const textoSinFecha = (n) => (n ? ` · ⚠ ${n} sin fecha` : "");
+  const tarjetas = [
+    {
+      icono: "🎨",
+      valor: formatearPrecioAdmin(total),
+      etiqueta: "Total pagado a diseñadores",
+      detalle: `${textoPagos(cantidad)} · ${disenadores.size} diseñador${disenadores.size === 1 ? "" : "es"}${textoSinFecha(sinFecha)}`,
+      titulo: sinFecha ? "Los pagos sin fecha suman aquí, pero no en Finanzas hasta que se les ponga la fecha (en Pagos o en el perfil del diseñador)." : "",
+    },
+    ...[...disenadores.values()]
+      .sort((a, b) => b.monto - a.monto)
+      .map((d) => ({
+        icono: "✏️",
+        valor: formatearPrecioAdmin(d.monto),
+        etiqueta: escaparHtml(d.nombre),
+        detalle: `${textoPagos(d.cantidad)}${textoSinFecha(d.sinFecha)}`,
+      })),
+  ];
+  tarjetasFinanzas(grid, tarjetas);
+}
+
 async function cargarColaboradores() {
   const mensaje = document.getElementById("mensaje-tabla");
   try {
-    const r = await fetch("/api/admin/trabajadores");
+    const [r, rPagos] = await Promise.all([fetch("/api/admin/trabajadores"), fetch("/api/admin/pagos")]);
     if (r.status === 401) {
       window.location.href = "/admin/login.html";
       return;
     }
     todosLosColaboradores = await r.json();
     renderizarGrid();
+    // Si los pagos fallan, el listado de colaboradores igual se muestra.
+    renderResumenDisenadores(rPagos.ok ? await rPagos.json() : []);
 
     if (idEditarDesdeUrl) {
       const colaborador = todosLosColaboradores.find((c) => c.id === Number(idEditarDesdeUrl));

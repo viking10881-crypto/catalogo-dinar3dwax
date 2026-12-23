@@ -97,6 +97,32 @@ function formatearFechaCorta(iso) {
   return new Date(String(iso).slice(0, 10) + "T00:00:00").toLocaleDateString("es-CO", { dateStyle: "medium" });
 }
 
+// Un pago "Sin fecha" (p. ej. importado de un Excel que no la traía) muestra
+// un selector para ponérsela; al elegirla se guarda y ya cuenta en Finanzas.
+function celdaFechaPago(p) {
+  if (p.fecha) return formatearFechaCorta(p.fecha);
+  return `<span style="color:var(--rojo, #b00020); font-weight:600; display:block; font-size:0.8rem;">Sin fecha</span>
+    <input type="date" class="poner-fecha-pago" data-id="${p.id}" title="Poner la fecha del pago" style="max-width:150px;">`;
+}
+
+async function guardarFechaPago(input, recargar) {
+  if (!input.value) return;
+  input.disabled = true;
+  try {
+    const r = await fetch(`/api/admin/pagos?id=${input.getAttribute("data-id")}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fecha: input.value }),
+    });
+    const resultado = await r.json();
+    if (!r.ok) throw new Error(resultado.error || "No se pudo guardar la fecha");
+    await recargar();
+  } catch (err) {
+    alert(err.message);
+    input.disabled = false;
+  }
+}
+
 function renderizarEncabezado(c) {
   document.title = `${c.nombre} · Panel Dinar 3D Wax`;
   document.getElementById("encabezado-colaborador").innerHTML = `
@@ -123,7 +149,7 @@ function renderizarEncabezado(c) {
 function filaPagoHTML(p) {
   return `
     <tr>
-      <td>${formatearFechaCorta(p.fecha)}</td>
+      <td>${celdaFechaPago(p)}</td>
       <td>${escaparHtml(p.concepto)}</td>
       <td>${formatearPrecioAdmin(p.monto)}</td>
       <td>${escaparHtml(p.metodoPago)}</td>
@@ -246,6 +272,11 @@ document.getElementById("cuerpo-tabla-pagos-perfil").addEventListener("click", a
   } catch (err) {
     alert("No se pudo eliminar el pago.");
   }
+});
+
+document.getElementById("cuerpo-tabla-pagos-perfil").addEventListener("change", (e) => {
+  const input = e.target.closest("input.poner-fecha-pago");
+  if (input) guardarFechaPago(input, cargarPagos);
 });
 
 renderAdminSidebar("colaboradores");

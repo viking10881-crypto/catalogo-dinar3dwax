@@ -120,6 +120,11 @@ CREATE TABLE IF NOT EXISTS pagos_trabajadores (
   creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Un pago puede quedar sin fecha (p. ej. importado de un Excel que no la
+-- anota) hasta que el admin se la ponga. Mientras tanto no cuenta en
+-- Finanzas (que filtra por fecha), pero sí en el total pagado al colaborador.
+ALTER TABLE pagos_trabajadores ALTER COLUMN fecha DROP NOT NULL;
+
 -- Solicitudes de diseño personalizado (página pública personalizados.html):
 -- el cliente describe la joya que quiere y opcionalmente adjunta una
 -- referencia (imagen/boceto/PDF, subida directo a Blob). Se gestionan desde
