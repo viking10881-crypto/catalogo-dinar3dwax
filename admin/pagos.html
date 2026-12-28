@@ -147,11 +147,14 @@ function renderizarTabla() {
 
 function renderizarSelectTrabajadores() {
   const select = document.getElementById("pago-trabajador");
-  if (todosLosTrabajadores.length === 0) {
-    select.innerHTML = `<option value="">No hay colaboradores registrados</option>`;
+  if (!todosLosTrabajadores.some((t) => t.activo)) {
+    select.innerHTML = `<option value="">No hay colaboradores activos</option>`;
     return;
   }
+  // A un colaborador oculto (inactivo) no se le registran pagos nuevos;
+  // sus pagos viejos siguen en la tabla.
   select.innerHTML = todosLosTrabajadores
+    .filter((t) => t.activo)
     .map((t) => `<option value="${t.id}">${escaparHtml(t.nombre)}${t.activo ? "" : " (inactivo)"}</option>`)
     .join("");
 }
@@ -179,8 +182,8 @@ async function cargarTodo() {
 
 function mostrarFormulario() {
   const form = document.getElementById("form-pago");
-  if (todosLosTrabajadores.length === 0) {
-    alert("Primero registra al menos un colaborador en la sección Colaboradores.");
+  if (!todosLosTrabajadores.some((t) => t.activo)) {
+    alert("Primero registra (o reactiva) al menos un colaborador en la sección Colaboradores.");
     return;
   }
   form.classList.remove("oculto");

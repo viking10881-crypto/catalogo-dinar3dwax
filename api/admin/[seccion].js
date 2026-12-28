@@ -574,7 +574,7 @@ async function manejarTrabajadores(req, res) {
       const { eliminado, pagos } = await eliminarTrabajador(id);
       if (!eliminado) {
         res.status(409).json({
-          error: `No se puede eliminar: tiene ${pagos} pago${pagos === 1 ? "" : "s"} registrado${pagos === 1 ? "" : "s"} y se borrarían de Finanzas. Si ya no trabaja con ustedes, desmarca "Activo" para dejarlo inactivo.`,
+          error: `No se puede eliminar: tiene ${pagos} pago${pagos === 1 ? "" : "s"} registrado${pagos === 1 ? "" : "s"} y se borrarían de Finanzas. Si ya no trabaja con ustedes, usa "Ocultar colaborador": deja de verse en la lista, sus pagos se conservan y se puede reactivar.`,
         });
         return;
       }

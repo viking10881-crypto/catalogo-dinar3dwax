@@ -104,15 +104,21 @@
         <input type="checkbox" id="colaborador-activo" checked style="width:auto;">
         Activo
       </label>
+      <p style="color:var(--gris); font-size:0.8rem; margin:4px 0 0;">Si lo desmarcas, el colaborador queda <strong>oculto</strong> de la lista. Sus pagos se conservan y lo puedes reactivar cuando quieras.</p>
 
       <div style="display:flex; gap:10px; margin-top:20px;">
         <button type="submit" class="btn btn-dorado">Guardar</button>
         <button type="button" id="btn-cancelar-form" class="btn btn-borde">Cancelar</button>
-        <button type="button" id="btn-eliminar-colaborador" class="btn btn-borde oculto" style="margin-left:auto; color:#b00020; border-color:#b00020;">Eliminar colaborador</button>
+        <button type="button" id="btn-ocultar-colaborador" class="btn btn-borde oculto" style="margin-left:auto;"></button>
+        <button type="button" id="btn-eliminar-colaborador" class="btn btn-borde oculto" style="color:#b00020; border-color:#b00020;">Eliminar colaborador</button>
       </div>
       <p id="mensaje-formulario" class="mensaje-admin"></p>
     </form>
 
+    <label id="fila-ver-ocultos" class="oculto" style="display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:0.9rem; cursor:pointer;">
+      <input type="checkbox" id="ver-ocultos" style="width:auto;">
+      <span id="texto-ver-ocultos"></span>
+    </label>
     <div id="grid-colaboradores" class="grid-colaboradores"></div>
     <p id="mensaje-tabla" class="mensaje-admin"></p>
   </main>
@@ -142,7 +148,7 @@ function tarjetaColaboradorHTML(c) {
       <a href="/admin/colaborador.html?id=${c.id}" class="enlace-tarjeta-colaborador">
         ${c.fotoUrl ? `<img src="${c.fotoUrl}" alt="${escaparHtml(c.nombre)}" class="foto-colaborador">` : `<div class="foto-colaborador">${iniciales(c.nombre)}</div>`}
         <span class="nombre">${escaparHtml(c.nombre)}</span>
-        <span class="rol-colaborador">${escaparHtml(c.rol)}${c.activo ? "" : " · Inactivo"}</span>
+        <span class="rol-colaborador">${escaparHtml(c.rol)}${c.activo ? "" : " · 🙈 Oculto"}</span>
       </a>
     </div>
   `;
@@ -154,14 +160,24 @@ function renderizarGrid() {
     grid.innerHTML = `<p class="tabla-vacia">Todavía no hay colaboradores registrados.</p>`;
     return;
   }
-  grid.innerHTML = todosLosColaboradores.map(tarjetaColaboradorHTML).join("");
+  // Los inactivos ("ocultos") no se muestran salvo que se pida verlos.
+  const ocultos = todosLosColaboradores.filter((c) => !c.activo).length;
+  // Sin ocultos, la casilla se desmarca: así el próximo que se oculte desaparece de la vista.
+  if (ocultos === 0) document.getElementById("ver-ocultos").checked = false;
+  const verOcultos = document.getElementById("ver-ocultos").checked;
+  document.getElementById("fila-ver-ocultos").classList.toggle("oculto", ocultos === 0);
+  document.getElementById("texto-ver-ocultos").textContent = `Ver colaboradores ocultos (${ocultos})`;
+  const visibles = verOcultos ? todosLosColaboradores : todosLosColaboradores.filter((c) => c.activo);
+  grid.innerHTML = visibles.length
+    ? visibles.map(tarjetaColaboradorHTML).join("")
+    : `<p class="tabla-vacia">Todos los colaboradores están ocultos.</p>`;
 }
 
 /** Tarjetas de arriba: total pagado a los diseñadores y cuánto a cada uno. */
 function renderResumenDisenadores(pagos) {
   const grid = document.getElementById("grid-resumen-disenadores");
   const disenadores = new Map(
-    todosLosColaboradores.filter((c) => c.rol === "Diseñador").map((c) => [c.id, { nombre: c.nombre, monto: 0, cantidad: 0, sinFecha: 0 }])
+    todosLosColaboradores.filter((c) => c.rol === "Diseñador").map((c) => [c.id, { nombre: c.nombre, activo: c.activo, monto: 0, cantidad: 0, sinFecha: 0 }])
   );
   let total = 0;
   let cantidad = 0;
@@ -178,6 +194,7 @@ function renderResumenDisenadores(pagos) {
       sinFecha += 1;
     }
   }
+  const ocultosConPagos = [...disenadores.values()].filter((d) => !d.activo).length;
   const textoPagos = (n) => `${n.toLocaleString("es-CO")} pago${n === 1 ? "" : "s"}`;
   const textoSinFecha = (n) => (n ? ` · ⚠ ${n} sin fecha` : "");
   const tarjetas = [
@@ -185,10 +202,13 @@ function renderResumenDisenadores(pagos) {
       icono: "🎨",
       valor: formatearPrecioAdmin(total),
       etiqueta: "Total pagado a diseñadores",
-      detalle: `${textoPagos(cantidad)} · ${disenadores.size} diseñador${disenadores.size === 1 ? "" : "es"}${textoSinFecha(sinFecha)}`,
+      detalle: `${textoPagos(cantidad)} · ${disenadores.size} diseñador${disenadores.size === 1 ? "" : "es"}${ocultosConPagos ? ` (${ocultosConPagos} oculto${ocultosConPagos === 1 ? "" : "s"})` : ""}${textoSinFecha(sinFecha)}`,
       titulo: sinFecha ? "Los pagos sin fecha suman aquí, pero no en Finanzas hasta que se les ponga la fecha (en Pagos o en el perfil del diseñador)." : "",
     },
+    // El total incluye a los ocultos (es plata que sí se pagó), pero su
+    // tarjeta individual no se muestra.
     ...[...disenadores.values()]
+      .filter((d) => d.activo)
       .sort((a, b) => b.monto - a.monto)
       .map((d) => ({
         icono: "✏️",
@@ -313,6 +333,9 @@ function mostrarFormulario(colaborador) {
 
   // Solo al editar uno que ya existe (no en "+ Nuevo colaborador").
   document.getElementById("btn-eliminar-colaborador").classList.toggle("oculto", !colaborador);
+  const btnOcultar = document.getElementById("btn-ocultar-colaborador");
+  btnOcultar.classList.toggle("oculto", !colaborador);
+  btnOcultar.textContent = colaborador && !colaborador.activo ? "👁 Reactivar colaborador" : "🙈 Ocultar colaborador";
 
   form.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
@@ -332,6 +355,17 @@ document.getElementById("grid-colaboradores").addEventListener("click", (e) => {
   const colaborador = todosLosColaboradores.find((c) => c.id === id);
   if (colaborador) mostrarFormulario(colaborador);
 });
+
+// Atajo de la casilla "Activo": la cambia y guarda el formulario completo.
+document.getElementById("btn-ocultar-colaborador").addEventListener("click", () => {
+  const id = Number(document.getElementById("colaborador-id").value);
+  const colaborador = todosLosColaboradores.find((c) => c.id === id);
+  if (!colaborador) return;
+  document.getElementById("colaborador-activo").checked = !colaborador.activo;
+  document.getElementById("form-colaborador").requestSubmit();
+});
+
+document.getElementById("ver-ocultos").addEventListener("change", renderizarGrid);
 
 document.getElementById("btn-eliminar-colaborador").addEventListener("click", async () => {
   const id = document.getElementById("colaborador-id").value;

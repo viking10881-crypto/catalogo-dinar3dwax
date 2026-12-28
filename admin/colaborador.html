@@ -129,7 +129,7 @@ function renderizarEncabezado(c) {
     <div class="encabezado-perfil-colaborador">
       ${c.fotoUrl ? `<img src="${c.fotoUrl}" alt="${escaparHtml(c.nombre)}" class="foto-colaborador">` : `<div class="foto-colaborador">${iniciales(c.nombre)}</div>`}
       <div class="datos-perfil-colaborador">
-        <h1>${escaparHtml(c.nombre)} ${c.activo ? "" : '<span style="color:var(--gris); font-size:0.9rem;">(Inactivo)</span>'}</h1>
+        <h1>${escaparHtml(c.nombre)} ${c.activo ? "" : '<span style="color:var(--gris); font-size:0.9rem;">(🙈 Oculto)</span>'}</h1>
         <span class="badge-tipo">${escaparHtml(c.rol)}</span>
         <div class="lista-datos-perfil">
           <div><span>Documento:</span> ${escaparHtml(c.tipoDocumento)} ${escaparHtml(c.documento) || "—"}</div>
