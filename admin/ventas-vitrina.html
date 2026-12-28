@@ -60,8 +60,6 @@
         </div>
       </div>
 
-      <label for="venta-servicios" style="margin-top:14px;">Servicios</label>
-      <input type="text" id="venta-servicios" placeholder="Opcional: domicilio, diseño, empaque...">
 
       <label for="venta-medio" style="margin-top:14px;">Medio de pago</label>
       <select id="venta-medio"></select>
@@ -116,7 +114,6 @@
             <th>Cliente</th>
             <th>Descripción</th>
             <th>Categoría</th>
-            <th>Servicios</th>
             <th>Medio de pago</th>
             <th>Monto</th>
             <th>Acciones</th>
@@ -125,7 +122,7 @@
         <tbody id="cuerpo-tabla-vitrina"></tbody>
         <tfoot>
           <tr>
-            <td colspan="6" style="text-align:right; font-weight:600;">Total de lo mostrado</td>
+            <td colspan="5" style="text-align:right; font-weight:600;">Total de lo mostrado</td>
             <td id="total-vitrina" style="font-weight:600;"></td>
             <td></td>
           </tr>
@@ -292,7 +289,6 @@ function filaVentaHTML(v) {
       <td>${escaparHtml(v.cliente)}</td>
       <td>${escaparHtml(v.descripcion)}${v.notas ? `<br><span style="color:var(--gris); font-size:0.78rem;">${escaparHtml(v.notas)}</span>` : ""}</td>
       <td>${escaparHtml(etiquetaCategoriaAdmin(v.categoria))}</td>
-      <td>${v.servicios ? escaparHtml(v.servicios) : '<span style="color:var(--gris);">—</span>'}</td>
       <td>${v.medioPago === "sin_dato" ? '<span style="color:#c0392b;">Por verificar</span>' : escaparHtml(etiquetaMedioPago(v.medioPago))}</td>
       <td>${formatearPrecioAdmin(v.monto)}</td>
       <td>
@@ -313,7 +309,7 @@ function renderizarTabla() {
   renderizarResumen(lista, total);
   cuerpo.innerHTML = lista.length
     ? lista.map(filaVentaHTML).join("")
-    : `<tr><td colspan="8" class="tabla-vacia">${todasLasVentas.length ? "Ninguna venta coincide con los filtros." : "Todavía no hay ventas de vitrina registradas."}</td></tr>`;
+    : `<tr><td colspan="7" class="tabla-vacia">${todasLasVentas.length ? "Ninguna venta coincide con los filtros." : "Todavía no hay ventas de vitrina registradas."}</td></tr>`;
 }
 
 /** Qué se está viendo: periodo + filtros, cantidad, total y total por medio de pago. */
@@ -374,7 +370,6 @@ function mostrarFormulario(venta) {
   document.getElementById("venta-cliente").value = venta ? venta.cliente : "";
   document.getElementById("venta-descripcion").value = venta ? venta.descripcion : "";
   document.getElementById("venta-categoria").value = venta ? venta.categoria : "";
-  document.getElementById("venta-servicios").value = venta ? venta.servicios : "";
   document.getElementById("venta-monto").value = venta ? venta.monto : "";
   document.getElementById("venta-medio").value = venta ? venta.medioPago : "efectivo";
   document.getElementById("venta-notas").value = venta ? venta.notas : "";
@@ -455,7 +450,6 @@ document.getElementById("form-venta-vitrina").addEventListener("submit", async (
     cliente: document.getElementById("venta-cliente").value.trim(),
     descripcion: document.getElementById("venta-descripcion").value.trim(),
     categoria: document.getElementById("venta-categoria").value.trim(),
-    servicios: document.getElementById("venta-servicios").value.trim(),
     monto: parseFloat(document.getElementById("venta-monto").value),
     medioPago: document.getElementById("venta-medio").value,
     notas: document.getElementById("venta-notas").value.trim(),
