@@ -82,9 +82,17 @@
         <input type="text" id="filtro-busqueda" placeholder="Ej: diseño, domicilio..." style="min-width:200px;">
       </div>
       <div>
-        <label for="filtro-mes" style="display:block; font-size:0.78rem; color:var(--gris);">Mes</label>
-        <input type="month" id="filtro-mes">
+        <label for="filtro-periodo" style="display:block; font-size:0.78rem; color:var(--gris);">Ver por</label>
+        <select id="filtro-periodo">
+          <option value="">Todas las fechas</option>
+          <option value="dia">Día</option>
+          <option value="semana">Semana</option>
+          <option value="mes">Mes</option>
+          <option value="anio">Año</option>
+          <option value="rango">Rango de fechas</option>
+        </select>
       </div>
+      <div id="control-periodo" style="display:flex; gap:6px; align-items:flex-end;"></div>
       <div>
         <label for="filtro-categoria" style="display:block; font-size:0.78rem; color:var(--gris);">Categoría</label>
         <select id="filtro-categoria"><option value="">Todas</option></select>
@@ -96,7 +104,9 @@
       <label style="display:flex; align-items:center; gap:6px; cursor:pointer; padding-bottom:8px;">
         <input type="checkbox" id="filtro-por-verificar" style="width:auto;"> Medio de pago por verificar
       </label>
+      <button type="button" id="btn-limpiar-filtros" class="btn btn-borde" style="padding:6px 12px; font-size:0.8rem;">Limpiar filtros</button>
     </div>
+    <div id="resumen-filtro" style="margin:0 0 12px; padding:10px 14px; background:#faf6ec; border:1px solid #e8dcc0; border-radius:8px; font-size:0.88rem;"></div>
 
     <div style="overflow-x:auto;">
       <table class="tabla-admin">
@@ -136,9 +146,129 @@ function formatearFechaCorta(iso) {
   return new Date(iso + "T00:00:00").toLocaleDateString("es-CO", { dateStyle: "medium" });
 }
 
+/* ---------- Filtro por periodo (día, semana, mes, año, rango) ----------
+ * Las fechas son AAAA-MM-DD y se comparan como texto; las cuentas de días
+ * se hacen en UTC para que la zona horaria del navegador no corra un día.
+ * La semana va de lunes a domingo. */
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const hoyBogota = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+let referenciaPeriodo = hoyBogota(); // día que se está mirando (sirve para día, semana, mes y año)
+let rangoDesde = "";
+let rangoHasta = "";
+
+function aFecha(iso) {
+  const [a, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d));
+}
+function aIso(fecha) {
+  return fecha.toISOString().slice(0, 10);
+}
+function sumarDias(iso, dias) {
+  const f = aFecha(iso);
+  f.setUTCDate(f.getUTCDate() + dias);
+  return aIso(f);
+}
+function lunesDe(iso) {
+  const dia = aFecha(iso).getUTCDay(); // 0 = domingo
+  return sumarDias(iso, dia === 0 ? -6 : 1 - dia);
+}
+function ultimoDiaDelMes(anio, mes) {
+  return new Date(Date.UTC(anio, mes, 0)).getUTCDate(); // mes 1-12
+}
+function fechaLarga(iso, conDiaSemana) {
+  return aFecha(iso).toLocaleDateString("es-CO", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric", ...(conDiaSemana ? { weekday: "long" } : {}) });
+}
+
+/** [desde, hasta] del periodo elegido (inclusive) o null = todas las fechas. */
+function rangoDelPeriodo() {
+  const tipo = document.getElementById("filtro-periodo").value;
+  const ref = referenciaPeriodo;
+  const [a, m] = ref.split("-").map(Number);
+  if (tipo === "dia") return [ref, ref];
+  if (tipo === "semana") {
+    const lunes = lunesDe(ref);
+    return [lunes, sumarDias(lunes, 6)];
+  }
+  if (tipo === "mes") return [`${ref.slice(0, 7)}-01`, `${ref.slice(0, 7)}-${String(ultimoDiaDelMes(a, m)).padStart(2, "0")}`];
+  if (tipo === "anio") return [`${a}-01-01`, `${a}-12-31`];
+  if (tipo === "rango") {
+    if (!rangoDesde && !rangoHasta) return null;
+    return [rangoDesde || "0000-01-01", rangoHasta || "9999-12-31"];
+  }
+  return null;
+}
+
+function nombreDelPeriodo() {
+  const tipo = document.getElementById("filtro-periodo").value;
+  const rango = rangoDelPeriodo();
+  if (!rango) return "Todas las fechas";
+  const [desde, hasta] = rango;
+  const [a, m] = referenciaPeriodo.split("-").map(Number);
+  if (tipo === "dia") {
+    const texto = fechaLarga(desde, true);
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+  }
+  if (tipo === "semana") {
+    if (desde.slice(0, 7) === hasta.slice(0, 7)) return `Semana del ${Number(desde.slice(8))} al ${fechaLarga(hasta)}`;
+    return `Semana del ${fechaLarga(desde)} al ${fechaLarga(hasta)}`;
+  }
+  if (tipo === "mes") return `${MESES[m - 1].charAt(0).toUpperCase() + MESES[m - 1].slice(1)} de ${a}`;
+  if (tipo === "anio") return `Año ${a}`;
+  if (!rangoDesde) return `Hasta el ${fechaLarga(hasta)}`;
+  if (!rangoHasta) return `Desde el ${fechaLarga(desde)}`;
+  return `Del ${fechaLarga(desde)} al ${fechaLarga(hasta)}`;
+}
+
+function moverPeriodo(paso) {
+  const tipo = document.getElementById("filtro-periodo").value;
+  const [a, m, d] = referenciaPeriodo.split("-").map(Number);
+  if (tipo === "dia") referenciaPeriodo = sumarDias(referenciaPeriodo, paso);
+  else if (tipo === "semana") referenciaPeriodo = sumarDias(referenciaPeriodo, 7 * paso);
+  else if (tipo === "mes") {
+    const nuevo = new Date(Date.UTC(a, m - 1 + paso, 1));
+    const dia = Math.min(d, ultimoDiaDelMes(nuevo.getUTCFullYear(), nuevo.getUTCMonth() + 1));
+    referenciaPeriodo = aIso(new Date(Date.UTC(nuevo.getUTCFullYear(), nuevo.getUTCMonth(), dia)));
+  } else if (tipo === "anio") referenciaPeriodo = `${a + paso}-${String(m).padStart(2, "0")}-${String(Math.min(d, ultimoDiaDelMes(a + paso, m))).padStart(2, "0")}`;
+  dibujarControlPeriodo();
+  renderizarTabla();
+}
+
+/** Dibuja el control del periodo según "Ver por" (con flechas para moverse). */
+function dibujarControlPeriodo() {
+  const tipo = document.getElementById("filtro-periodo").value;
+  const cont = document.getElementById("control-periodo");
+  const flecha = (paso, txt, titulo) => `<button type="button" class="btn btn-borde btn-mover-periodo" data-paso="${paso}" title="${titulo}" style="padding:6px 10px;">${txt}</button>`;
+  const etiqueta = (txt) => `<label style="display:block; font-size:0.78rem; color:var(--gris);">${txt}</label>`;
+  const [a] = referenciaPeriodo.split("-").map(Number);
+  if (tipo === "dia" || tipo === "semana") {
+    cont.innerHTML = `${flecha(-1, "‹", tipo === "dia" ? "Día anterior" : "Semana anterior")}
+      <div>${etiqueta(tipo === "dia" ? "Día" : "Cualquier día de la semana")}<input type="date" id="periodo-fecha" value="${referenciaPeriodo}"></div>
+      ${flecha(1, "›", tipo === "dia" ? "Día siguiente" : "Semana siguiente")}
+      <button type="button" class="btn btn-borde" id="btn-periodo-hoy" style="padding:6px 10px; font-size:0.8rem;">${tipo === "dia" ? "Hoy" : "Esta semana"}</button>`;
+  } else if (tipo === "mes") {
+    cont.innerHTML = `${flecha(-1, "‹", "Mes anterior")}
+      <div>${etiqueta("Mes")}<input type="month" id="periodo-mes" value="${referenciaPeriodo.slice(0, 7)}"></div>
+      ${flecha(1, "›", "Mes siguiente")}
+      <button type="button" class="btn btn-borde" id="btn-periodo-hoy" style="padding:6px 10px; font-size:0.8rem;">Este mes</button>`;
+  } else if (tipo === "anio") {
+    const anios = new Set(todasLasVentas.filter((v) => v.fecha).map((v) => Number(v.fecha.slice(0, 4))));
+    anios.add(Number(hoyBogota().slice(0, 4)));
+    anios.add(a);
+    const lista = [...anios].sort((x, y) => y - x);
+    cont.innerHTML = `${flecha(-1, "‹", "Año anterior")}
+      <div>${etiqueta("Año")}<select id="periodo-anio">${lista.map((x) => `<option value="${x}" ${x === a ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+      ${flecha(1, "›", "Año siguiente")}`;
+  } else if (tipo === "rango") {
+    cont.innerHTML = `<div>${etiqueta("Desde")}<input type="date" id="periodo-desde" value="${rangoDesde}"></div>
+      <div>${etiqueta("Hasta")}<input type="date" id="periodo-hasta" value="${rangoHasta}"></div>`;
+  } else {
+    cont.innerHTML = "";
+  }
+}
+
 function ventasFiltradas() {
   const busqueda = document.getElementById("filtro-busqueda").value.trim().toLowerCase();
-  const mes = document.getElementById("filtro-mes").value;
+  const rango = rangoDelPeriodo();
   const categoria = document.getElementById("filtro-categoria").value;
   const medio = document.getElementById("filtro-medio").value;
   const porVerificar = document.getElementById("filtro-por-verificar").checked;
@@ -147,7 +277,7 @@ function ventasFiltradas() {
       const texto = `${v.descripcion} ${v.categoria} ${v.servicios} ${v.cliente} ${v.notas}`.toLowerCase();
       if (!texto.includes(busqueda)) return false;
     }
-    if (mes && !v.fecha.startsWith(mes)) return false;
+    if (rango && (!v.fecha || v.fecha < rango[0] || v.fecha > rango[1])) return false;
     if (categoria && v.categoria !== categoria) return false;
     if (medio && v.medioPago !== medio) return false;
     if (porVerificar && v.medioPago !== "sin_dato") return false;
@@ -178,10 +308,39 @@ function filaVentaHTML(v) {
 function renderizarTabla() {
   const cuerpo = document.getElementById("cuerpo-tabla-vitrina");
   const lista = ventasFiltradas();
-  document.getElementById("total-vitrina").textContent = formatearPrecioAdmin(lista.reduce((s, v) => s + v.monto, 0));
+  const total = lista.reduce((s, v) => s + v.monto, 0);
+  document.getElementById("total-vitrina").textContent = formatearPrecioAdmin(total);
+  renderizarResumen(lista, total);
   cuerpo.innerHTML = lista.length
     ? lista.map(filaVentaHTML).join("")
     : `<tr><td colspan="8" class="tabla-vacia">${todasLasVentas.length ? "Ninguna venta coincide con los filtros." : "Todavía no hay ventas de vitrina registradas."}</td></tr>`;
+}
+
+/** Qué se está viendo: periodo + filtros, cantidad, total y total por medio de pago. */
+function renderizarResumen(lista, total) {
+  const medio = document.getElementById("filtro-medio").value;
+  const categoria = document.getElementById("filtro-categoria").value;
+  const busqueda = document.getElementById("filtro-busqueda").value.trim();
+  const filtros = [
+    medio ? etiquetaMedioPago(medio) : "",
+    document.getElementById("filtro-por-verificar").checked ? "Medio por verificar" : "",
+    categoria ? etiquetaCategoriaAdmin(categoria) : "",
+    busqueda ? `"${busqueda}"` : "",
+  ].filter(Boolean);
+  const porMedio = {};
+  for (const v of lista) {
+    porMedio[v.medioPago] ??= { n: 0, total: 0 };
+    porMedio[v.medioPago].n += 1;
+    porMedio[v.medioPago].total += v.monto;
+  }
+  const desglose = Object.entries(porMedio)
+    .sort((x, y) => y[1].total - x[1].total)
+    .map(([m, d]) => `${escaparHtml(m === "sin_dato" ? "Por verificar" : etiquetaMedioPago(m))}: ${d.n} · <strong>${formatearPrecioAdmin(d.total)}</strong>`)
+    .join(" &nbsp;|&nbsp; ");
+  document.getElementById("resumen-filtro").innerHTML = `
+    <strong>${escaparHtml(nombreDelPeriodo())}</strong>${filtros.length ? ` · ${escaparHtml(filtros.join(" · "))}` : ""}
+    — ${lista.length} ${lista.length === 1 ? "venta" : "ventas"} · <strong>${formatearPrecioAdmin(total)}</strong>
+    ${lista.length && !medio ? `<div style="margin-top:4px; color:var(--gris);">${desglose}</div>` : ""}`;
 }
 
 async function cargarTabla() {
@@ -196,6 +355,7 @@ async function cargarTabla() {
     if (!r.ok) throw new Error(datos.error || "No se pudo cargar");
     todasLasVentas = datos;
     actualizarCategoriasFiltro();
+    if (document.getElementById("filtro-periodo").value === "anio") dibujarControlPeriodo();
     renderizarTabla();
   } catch (err) {
     mensaje.textContent = "No se pudieron cargar las ventas de vitrina.";
@@ -246,9 +406,44 @@ document.getElementById("filtro-medio").innerHTML += opcionesMedioPagoHTML();
 
 document.getElementById("btn-mostrar-form").addEventListener("click", () => mostrarFormulario(null));
 document.getElementById("btn-cancelar-form").addEventListener("click", ocultarFormulario);
-for (const id of ["filtro-mes", "filtro-categoria", "filtro-medio", "filtro-por-verificar"]) {
+for (const id of ["filtro-categoria", "filtro-medio", "filtro-por-verificar"]) {
   document.getElementById(id).addEventListener("change", renderizarTabla);
 }
+document.getElementById("filtro-periodo").addEventListener("change", () => {
+  dibujarControlPeriodo();
+  renderizarTabla();
+});
+const controlPeriodo = document.getElementById("control-periodo");
+controlPeriodo.addEventListener("click", (e) => {
+  const mover = e.target.closest(".btn-mover-periodo");
+  if (mover) moverPeriodo(Number(mover.dataset.paso));
+  if (e.target.closest("#btn-periodo-hoy")) {
+    referenciaPeriodo = hoyBogota();
+    dibujarControlPeriodo();
+    renderizarTabla();
+  }
+});
+controlPeriodo.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.id === "periodo-fecha" && t.value) referenciaPeriodo = t.value;
+  else if (t.id === "periodo-mes" && t.value) referenciaPeriodo = `${t.value}-01`;
+  else if (t.id === "periodo-anio") referenciaPeriodo = `${t.value}-01-01`;
+  else if (t.id === "periodo-desde") rangoDesde = t.value;
+  else if (t.id === "periodo-hasta") rangoHasta = t.value;
+  else return;
+  renderizarTabla();
+});
+document.getElementById("btn-limpiar-filtros").addEventListener("click", () => {
+  document.getElementById("filtro-busqueda").value = "";
+  document.getElementById("filtro-periodo").value = "";
+  document.getElementById("filtro-categoria").value = "";
+  document.getElementById("filtro-medio").value = "";
+  document.getElementById("filtro-por-verificar").checked = false;
+  referenciaPeriodo = hoyBogota();
+  rangoDesde = rangoHasta = "";
+  dibujarControlPeriodo();
+  renderizarTabla();
+});
 document.getElementById("filtro-busqueda").addEventListener("input", renderizarTabla);
 
 document.getElementById("form-venta-vitrina").addEventListener("submit", async (e) => {
