@@ -14,6 +14,7 @@ const SECCIONES_ADMIN = [
   // directo a dinar-3dwax sin volver a escribir su contraseña.
   { id: "taller", etiqueta: "🏭 Taller", href: "#", accesoDinamico: "acceso-taller" },
   { id: "colaboradores", etiqueta: "🧑‍🤝‍🧑 Colaboradores", href: "/admin/colaboradores.html" },
+  { id: "registros-disenos", etiqueta: "🎨 Registros diseñadores", href: "/admin/registros-disenos.html" },
   { id: "materiales", etiqueta: "🧱 Materiales", href: "/admin/materiales.html" },
   { id: "pagos", etiqueta: "💵 Pagos", href: "/admin/pagos.html" },
   { id: "gastos", etiqueta: "💸 Gastos", href: "/admin/gastos.html" },

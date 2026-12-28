@@ -125,6 +125,40 @@ CREATE TABLE IF NOT EXISTS pagos_trabajadores (
 -- Finanzas (que filtra por fecha), pero sí en el total pagado al colaborador.
 ALTER TABLE pagos_trabajadores ALTER COLUMN fecha DROP NOT NULL;
 
+-- Registros diseñadores (/admin/registros-disenos.html): cada diseño a la
+-- medida que se le encarga a un diseñador para un cliente. valor_diseno es
+-- lo que se le paga al diseñador (sus pagos son filas de pagos_trabajadores
+-- con registro_diseno_id, así cuentan en Finanzas y en Colaboradores).
+-- precio_cliente es lo que se le cobra al cliente por el diseño: se suma al
+-- OT cuando se envía al taller (pestaña "Ventas diseños") y se cobra en su
+-- Cuenta de cobro. estado: en_diseno -> entregado (el diseñador lo entregó)
+-- -> en_taller (ya tiene OT, ot_id).
+CREATE TABLE IF NOT EXISTS registros_diseno (
+  id SERIAL PRIMARY KEY,
+  fecha DATE NOT NULL DEFAULT CURRENT_DATE,
+  cliente TEXT NOT NULL,
+  cliente_telefono TEXT NOT NULL DEFAULT '',
+  trabajador_id INTEGER REFERENCES trabajadores(id) ON DELETE RESTRICT,
+  diseno TEXT NOT NULL,
+  descripcion TEXT NOT NULL DEFAULT '',
+  valor_diseno NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (valor_diseno >= 0),
+  precio_cliente NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (precio_cliente >= 0),
+  estado TEXT NOT NULL DEFAULT 'en_diseno' CHECK (estado IN ('en_diseno', 'entregado', 'en_taller')),
+  archivo_stl_url TEXT NOT NULL DEFAULT '',
+  archivo_stl_nombre TEXT NOT NULL DEFAULT '',
+  imagen_url TEXT NOT NULL DEFAULT '',
+  ot_id INTEGER,
+  enviado_taller_en TIMESTAMPTZ,
+  notas TEXT NOT NULL DEFAULT '',
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Pago a un diseñador hecho desde un registro de diseño (null = pago suelto
+-- de /admin/pagos). tipo_pago: 'abono' | 'pago_total' (solo en esos).
+ALTER TABLE pagos_trabajadores ADD COLUMN IF NOT EXISTS registro_diseno_id INTEGER REFERENCES registros_diseno(id) ON DELETE RESTRICT;
+ALTER TABLE pagos_trabajadores ADD COLUMN IF NOT EXISTS tipo_pago TEXT;
+CREATE INDEX IF NOT EXISTS pagos_trabajadores_registro_diseno_idx ON pagos_trabajadores (registro_diseno_id);
+
 -- Solicitudes de diseño personalizado (página pública personalizados.html):
 -- el cliente describe la joya que quiere y opcionalmente adjunta una
 -- referencia (imagen/boceto/PDF, subida directo a Blob). Se gestionan desde

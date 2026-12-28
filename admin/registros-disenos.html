@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registros diseñadores · Panel Dinar 3D Wax</title>
+<link rel="stylesheet" href="/css/estilos.css?v=5">
+<link rel="icon" href="/favicon.png" type="image/png">
+<style>
+  /* Fila de registro que se despliega al hacer clic (ver admin/js/registros-disenos.js). */
+  .fila-registro { cursor: pointer; }
+  .fila-registro:hover td { background: rgba(184, 150, 62, 0.06); }
+  .fila-registro.abierta td { background: rgba(184, 150, 62, 0.10); }
+  .flecha-registro { display: inline-block; transition: transform 0.15s; color: var(--gris); }
+  .fila-registro.abierta .flecha-registro { transform: rotate(90deg); }
+  .detalle-registro > td { background: #fffdf8; padding: 14px 16px !important; }
+  .detalle-registro h3 { font-size: 0.85rem; margin: 0 0 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .detalle-registro .bloques { display: grid; grid-template-columns: minmax(280px, 1.3fr) minmax(260px, 1fr); gap: 18px; }
+  @media (max-width: 900px) { .detalle-registro .bloques { grid-template-columns: 1fr; } }
+  .tabla-pagos-registro { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  .tabla-pagos-registro th, .tabla-pagos-registro td { padding: 6px 8px; border-bottom: 1px solid #eee; text-align: left; }
+  .form-en-linea { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; font-size: 0.85rem; }
+  .form-en-linea label { font-size: 0.75rem; color: var(--gris); display: block; margin-bottom: 2px; }
+  .form-en-linea input, .form-en-linea select { width: 100%; }
+  .estado-registro { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+  .estado-en_diseno { background: #fff3d6; color: #8a6100; }
+  .estado-entregado { background: #e0f0ff; color: #1d5a91; }
+  .estado-en_taller { background: #e3f6e8; color: #1e7a3a; }
+  .saldo-pendiente { color: #b00020; font-weight: 600; }
+  .saldo-cero { color: #1e7a3a; font-weight: 600; }
+  .acciones-registro { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+</style>
+</head>
+<body>
+
+<div class="admin-layout">
+  <aside class="admin-sidebar">
+    <a href="/admin/index.html" class="admin-sidebar-marca">
+      <img src="/img/logo-dinar3dwax.png" alt="Dinar 3D Wax" class="logo-img">
+      <span class="subtitulo">Panel de administración</span>
+    </a>
+    <nav id="admin-sidebar-nav" class="admin-sidebar-nav"></nav>
+    <div class="admin-sidebar-pie">
+      <a href="/index.html" target="_blank" rel="noopener">Ver catálogo ↗</a>
+      <button type="button" id="btn-cerrar-sesion">Salir</button>
+    </div>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-cabecera-fila">
+      <h1 class="titulo-seccion" style="margin:0;">Registros diseñadores</h1>
+      <button type="button" id="btn-nuevo-registro" class="btn btn-dorado">+ Nuevo registro</button>
+    </div>
+    <p style="color:var(--gris); font-size:0.85rem; margin-top:-6px;">
+      Cada diseño que se le encarga a un diseñador. Haz clic en un registro para ver y registrar los pagos al diseñador.
+      Cuando el diseñador lo entregue, envíalo al taller: llega a la pestaña <strong>Ventas diseños</strong> y se le cobra al cliente en su cuenta de cobro.
+    </p>
+
+    <div id="grid-resumen-registros" class="grid-stats" style="margin-bottom:18px;"></div>
+
+    <form id="form-registro" class="formulario-datos oculto" style="max-width:720px; margin-bottom:24px;">
+      <input type="hidden" id="registro-id">
+      <h2 id="titulo-form-registro" class="titulo-seccion" style="font-size:0.95rem; margin-top:0;">Nuevo registro</h2>
+
+      <div style="display:grid; grid-template-columns:1fr 2fr; gap:12px;">
+        <div>
+          <label for="registro-fecha">Fecha</label>
+          <input type="date" id="registro-fecha" required>
+        </div>
+        <div>
+          <label for="registro-disenador">Diseñador asignado</label>
+          <select id="registro-disenador"></select>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:2fr 1fr; gap:12px; margin-top:14px;">
+        <div>
+          <label for="registro-cliente">Cliente</label>
+          <input type="text" id="registro-cliente" required placeholder="Nombre del cliente dueño de la prenda">
+        </div>
+        <div>
+          <label for="registro-telefono">Teléfono del cliente</label>
+          <input type="text" id="registro-telefono" placeholder="Opcional">
+        </div>
+      </div>
+
+      <label for="registro-diseno" style="margin-top:14px;">Diseño</label>
+      <input type="text" id="registro-diseno" required placeholder="Ej: Anillo quince, Medalla San Benito">
+
+      <label for="registro-descripcion" style="margin-top:14px;">Descripción</label>
+      <textarea id="registro-descripcion" rows="3" placeholder="Talla, piedras, gramos, especificaciones…"></textarea>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
+        <div>
+          <label for="registro-valor">Valor diseño <span style="color:var(--gris); font-weight:400;">(lo que se le paga al diseñador)</span></label>
+          <input type="number" id="registro-valor" min="0" step="1" required>
+        </div>
+        <div>
+          <label for="registro-precio-cliente">Precio al cliente <span style="color:var(--gris); font-weight:400;">(se suma al pedido del taller)</span></label>
+          <input type="number" id="registro-precio-cliente" min="0" step="1" placeholder="0">
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
+        <div>
+          <label for="registro-stl">Archivo STL del diseño</label>
+          <input type="file" id="registro-stl" accept=".stl">
+          <p id="info-stl" class="mensaje-admin" style="margin:4px 0 0;"></p>
+        </div>
+        <div>
+          <label for="registro-foto">Foto de la prenda</label>
+          <input type="file" id="registro-foto" accept="image/jpeg,image/png,image/webp">
+          <p id="info-foto" class="mensaje-admin" style="margin:4px 0 0;"></p>
+        </div>
+      </div>
+
+      <label for="registro-notas" style="margin-top:14px;">Observaciones</label>
+      <textarea id="registro-notas" rows="2" placeholder="Opcional"></textarea>
+
+      <div style="display:flex; gap:10px; margin-top:20px;">
+        <button type="submit" class="btn btn-dorado">Guardar</button>
+        <button type="button" id="btn-cancelar-registro" class="btn btn-borde">Cancelar</button>
+      </div>
+      <p id="mensaje-form-registro" class="mensaje-admin"></p>
+    </form>
+
+    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px;">
+      <input type="search" id="buscar-registros" placeholder="Buscar cliente, diseño o descripción…" style="flex:1; min-width:220px; max-width:360px;">
+      <select id="filtro-disenador-registros" aria-label="Filtrar por diseñador"></select>
+      <select id="filtro-estado-registros" aria-label="Filtrar por estado">
+        <option value="">Todos los estados</option>
+        <option value="en_diseno">En diseño</option>
+        <option value="entregado">Entregado por el diseñador</option>
+        <option value="en_taller">En el taller</option>
+      </select>
+      <select id="filtro-saldo-registros" aria-label="Filtrar por saldo">
+        <option value="">Con y sin saldo</option>
+        <option value="con-saldo">Se le debe al diseñador</option>
+        <option value="pagado">Pagado completo</option>
+      </select>
+      <span id="conteo-registros" style="color:var(--gris); font-size:0.85rem;"></span>
+    </div>
+
+    <div style="overflow-x:auto;">
+      <table class="tabla-admin">
+        <thead>
+          <tr>
+            <th></th><th>Fecha</th><th>Cliente</th><th>Diseñador</th><th>Diseño</th><th>Descripción</th>
+            <th>Valor diseño</th><th>Pagado</th><th>Saldo</th><th>Estado</th>
+          </tr>
+        </thead>
+        <tbody id="cuerpo-registros"></tbody>
+      </table>
+    </div>
+    <p id="mensaje-registros" class="mensaje-admin"></p>
+  </main>
+</div>
+
+<script src="/admin/js/admin.js?v=7"></script>
+<script src="/admin/js/layout.js?v=9"></script>
+<script src="/admin/js/finanzas.js?v=7"></script>
+<script src="/admin/js/registros-disenos.js?v=2"></script>
+</body>
+</html>

@@ -25,7 +25,19 @@ import {
   actualizarEstadoPedido,
   guardarEstadoProduccion,
 } from "../../lib/pedidos.js";
-import { enviarAProduccion } from "../../lib/produccion.js";
+import { enviarAProduccion, obtenerOpcionesTaller, enviarDisenoAlTaller } from "../../lib/produccion.js";
+import {
+  TIPOS_PAGO_REGISTRO,
+  METODOS_PAGO_REGISTRO,
+  listarRegistrosDiseno,
+  obtenerRegistroDiseno,
+  crearRegistroDiseno,
+  actualizarRegistroDiseno,
+  cambiarEstadoRegistro,
+  marcarEnviadoAlTaller,
+  eliminarRegistroDiseno,
+  registrarPagoDeRegistro,
+} from "../../lib/registrosDiseno.js";
 import { urlAccesoTaller } from "../../lib/accesoTaller.js";
 import { enviarComprobantePago } from "../../lib/correo.js";
 import {
@@ -571,7 +583,13 @@ async function manejarTrabajadores(req, res) {
         res.status(404).json({ error: "El colaborador no existe" });
         return;
       }
-      const { eliminado, pagos } = await eliminarTrabajador(id);
+      const { eliminado, pagos, registros } = await eliminarTrabajador(id);
+      if (!eliminado && pagos === 0 && registros > 0) {
+        res.status(409).json({
+          error: `No se puede eliminar: tiene ${registros} diseño${registros === 1 ? "" : "s"} en Registros diseñadores. Si ya no trabaja con ustedes, usa "Ocultar colaborador".`,
+        });
+        return;
+      }
       if (!eliminado) {
         res.status(409).json({
           error: `No se puede eliminar: tiene ${pagos} pago${pagos === 1 ? "" : "s"} registrado${pagos === 1 ? "" : "s"} y se borrarían de Finanzas. Si ya no trabaja con ustedes, usa "Ocultar colaborador": deja de verse en la lista, sus pagos se conservan y se puede reactivar.`,
@@ -1249,6 +1267,223 @@ async function manejarSolicitudes(req, res) {
   }
 }
 
+/* ===== Registros diseñadores ===== */
+
+const FECHA_RE = /^\d{4}-\d{2}-\d{2}$/;
+const esFechaValida = (f) => FECHA_RE.test(f) && !Number.isNaN(Date.parse(f));
+const hoyBogota = () => new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
+
+function validarRegistroDisenoBody(body) {
+  const errores = [];
+  const datos = {};
+  datos.fecha = String(body.fecha || "").trim() || hoyBogota();
+  if (!esFechaValida(datos.fecha)) errores.push("Fecha inválida");
+  datos.cliente = String(body.cliente || "").trim();
+  if (!datos.cliente) errores.push("El cliente es obligatorio");
+  datos.clienteTelefono = String(body.clienteTelefono || "").trim();
+  datos.trabajadorId = body.trabajadorId === null || body.trabajadorId === "" || body.trabajadorId === undefined ? null : Number(body.trabajadorId);
+  if (datos.trabajadorId !== null && !(Number.isInteger(datos.trabajadorId) && datos.trabajadorId > 0)) errores.push("Diseñador inválido");
+  datos.diseno = String(body.diseno || "").trim();
+  if (!datos.diseno) errores.push("El diseño es obligatorio");
+  datos.descripcion = String(body.descripcion || "").trim();
+  datos.valorDiseno = Number(body.valorDiseno);
+  if (!Number.isFinite(datos.valorDiseno) || datos.valorDiseno < 0) errores.push("El valor del diseño debe ser 0 o más");
+  datos.precioCliente = body.precioCliente === "" || body.precioCliente === undefined ? 0 : Number(body.precioCliente);
+  if (!Number.isFinite(datos.precioCliente) || datos.precioCliente < 0) errores.push("El precio al cliente debe ser 0 o más");
+  datos.archivoStlUrl = String(body.archivoStlUrl || "").trim();
+  datos.archivoStlNombre = datos.archivoStlUrl ? String(body.archivoStlNombre || "").trim().slice(0, 200) : "";
+  datos.imagenUrl = String(body.imagenUrl || "").trim();
+  for (const url of [datos.archivoStlUrl, datos.imagenUrl]) {
+    if (url && !esUrlDeNuestroBlob(url)) errores.push("Los archivos deben subirse desde este panel");
+  }
+  datos.notas = String(body.notas || "").trim();
+  return { datos, errores };
+}
+
+/** Borra archivos de Blob que el registro ya no usa (sin bloquear la respuesta). */
+function borrarArchivosViejos(antes, despues) {
+  for (const campo of ["archivoStlUrl", "imagenUrl"]) {
+    const viejo = antes[campo];
+    if (viejo && viejo !== despues[campo] && esUrlDeNuestroBlob(viejo)) {
+      del(viejo).catch((err) => console.error("No se pudo borrar archivo:", viejo, err));
+    }
+  }
+}
+
+async function manejarRegistrosDiseno(req, res) {
+  if (!requiereAdmin(req, res)) return;
+  const idQuery = req.query.id;
+  const accion = req.query.accion || "";
+
+  try {
+    if (!idQuery) {
+      if (req.method === "GET" && req.query.opciones === "taller") {
+        try {
+          res.status(200).json(await obtenerOpcionesTaller());
+        } catch (err) {
+          res.status(502).json({ error: err.message });
+        }
+        return;
+      }
+      if (req.method === "GET") {
+        res.status(200).json(await listarRegistrosDiseno());
+        return;
+      }
+      if (req.method === "POST") {
+        const { datos, errores } = validarRegistroDisenoBody(req.body || {});
+        if (datos.trabajadorId && !(await obtenerTrabajador(datos.trabajadorId))) errores.push("El diseñador elegido no existe");
+        if (errores.length) {
+          res.status(400).json({ error: errores.join(". ") });
+          return;
+        }
+        res.status(201).json({ ok: true, id: await crearRegistroDiseno(datos) });
+        return;
+      }
+      res.status(405).json({ error: "Método no permitido" });
+      return;
+    }
+
+    const id = Number(idQuery);
+    if (!(Number.isInteger(id) && id > 0)) {
+      res.status(400).json({ error: "id inválido" });
+      return;
+    }
+    const registro = await obtenerRegistroDiseno(id);
+    if (!registro) {
+      res.status(404).json({ error: "El registro no existe" });
+      return;
+    }
+
+    if (req.method === "GET") {
+      res.status(200).json(registro);
+      return;
+    }
+
+    if (req.method === "PUT") {
+      const { datos, errores } = validarRegistroDisenoBody(req.body || {});
+      if (datos.trabajadorId && !(await obtenerTrabajador(datos.trabajadorId))) errores.push("El diseñador elegido no existe");
+      if (errores.length) {
+        res.status(400).json({ error: errores.join(". ") });
+        return;
+      }
+      const r = await actualizarRegistroDiseno(id, datos);
+      if (!r.ok) {
+        const mensajes = {
+          disenador_con_pagos: "No se puede cambiar el diseñador: este diseño ya tiene pagos a su nombre.",
+          valor_menor_pagado: `El valor del diseño no puede ser menor a lo ya pagado (${formatearPesos(r.pagado)}).`,
+          no_existe: "El registro no existe",
+        };
+        res.status(r.motivo === "no_existe" ? 404 : 409).json({ error: mensajes[r.motivo] });
+        return;
+      }
+      // Un registro ya enviado conserva sus archivos: el OT del taller los usa.
+      if (!registro.otId) borrarArchivosViejos(registro, datos);
+      res.status(200).json({ ok: true });
+      return;
+    }
+
+    if (req.method === "DELETE") {
+      if (!(await eliminarRegistroDiseno(id))) {
+        res.status(409).json({
+          error: registro.otId
+            ? "No se puede eliminar: ya se envió al taller."
+            : "No se puede eliminar: ya tiene pagos al diseñador. Elimina primero esos pagos si fueron un error.",
+        });
+        return;
+      }
+      borrarArchivosViejos(registro, {});
+      res.status(200).json({ ok: true });
+      return;
+    }
+
+    if (req.method === "POST" && accion === "pago") {
+      const body = req.body || {};
+      const pago = {
+        tipoPago: String(body.tipoPago || ""),
+        metodoPago: String(body.metodoPago || ""),
+        monto: Number(body.monto),
+        fecha: String(body.fecha || "").trim() || hoyBogota(),
+        notas: String(body.notas || "").trim(),
+      };
+      const errores = [];
+      if (!TIPOS_PAGO_REGISTRO.includes(pago.tipoPago)) errores.push("Elige si es abono o pago total");
+      if (!METODOS_PAGO_REGISTRO.includes(pago.metodoPago)) errores.push("Elige el método de pago");
+      if (!(Number.isFinite(pago.monto) && pago.monto > 0)) errores.push("El monto debe ser mayor a 0");
+      if (!esFechaValida(pago.fecha)) errores.push("Fecha inválida");
+      if (pago.tipoPago === "pago_total" && pago.monto !== registro.saldo) {
+        errores.push(`Un pago total debe ser igual al saldo (${formatearPesos(registro.saldo)})`);
+      }
+      if (errores.length) {
+        res.status(400).json({ error: errores.join(". ") });
+        return;
+      }
+      const r = await registrarPagoDeRegistro(id, pago);
+      if (!r.id) {
+        const mensajes = {
+          sin_disenador: "Primero asigna el diseñador de este registro.",
+          pasa_saldo: `El pago pasa el saldo pendiente (${formatearPesos(r.saldo)}).`,
+          no_existe: "El registro no existe",
+        };
+        res.status(r.motivo === "no_existe" ? 404 : 409).json({ error: mensajes[r.motivo] });
+        return;
+      }
+      res.status(201).json({ ok: true, id: r.id });
+      return;
+    }
+
+    if (req.method === "POST" && accion === "estado") {
+      const estado = String((req.body || {}).estado || "");
+      if (!(await cambiarEstadoRegistro(id, estado))) {
+        res.status(409).json({ error: registro.estado === "en_taller" ? "Ya está en el taller." : "Estado inválido" });
+        return;
+      }
+      res.status(200).json({ ok: true });
+      return;
+    }
+
+    if (req.method === "POST" && accion === "enviar-taller") {
+      if (registro.otId) {
+        res.status(409).json({ error: `Ya está en el taller (OT-${String(registro.otId).padStart(4, "0")}).` });
+        return;
+      }
+      const body = req.body || {};
+      const envio = {
+        pesoCera: Number(body.pesoCera),
+        servicioId: Number(body.servicioId),
+        metalId: Number(body.metalId),
+        notas: String(body.notas || "").trim(),
+      };
+      const errores = [];
+      if (!(Number.isFinite(envio.pesoCera) && envio.pesoCera > 0)) errores.push("El peso de cera debe ser mayor a 0");
+      if (!(Number.isInteger(envio.servicioId) && envio.servicioId > 0)) errores.push("Elige el servicio");
+      if (!(Number.isInteger(envio.metalId) && envio.metalId > 0)) errores.push("Elige el metal");
+      if (errores.length) {
+        res.status(400).json({ error: errores.join(". ") });
+        return;
+      }
+      let resultado;
+      try {
+        resultado = await enviarDisenoAlTaller(registro, envio);
+      } catch (err) {
+        res.status(502).json({ error: err.message });
+        return;
+      }
+      await marcarEnviadoAlTaller(id, resultado.otId);
+      res.status(200).json({ ok: true, otId: resultado.otId, yaExistia: !!resultado.yaExistia, precioTotal: resultado.precioTotal ?? null });
+      return;
+    }
+
+    res.status(405).json({ error: "Método no permitido" });
+  } catch (err) {
+    console.error("Error en registros de diseño:", err);
+    res.status(500).json({ error: "No se pudo completar la operación" });
+  }
+}
+
+function formatearPesos(n) {
+  return "$" + Math.round(Number(n) || 0).toLocaleString("es-CO");
+}
+
 export default async function handler(req, res) {
   const seccion = req.query.seccion;
 
@@ -1291,6 +1526,8 @@ export default async function handler(req, res) {
       return manejarPedidosTaller(req, res);
     case "informe-contador":
       return manejarInformeContador(req, res);
+    case "registros-diseno":
+      return manejarRegistrosDiseno(req, res);
     default:
       res.status(404).json({ error: "No encontrado" });
   }
