@@ -153,7 +153,11 @@ function registrosFiltrados() {
 
 function filaRegistroHTML(r) {
   const abierto = abiertos.has(r.id);
-  const estado = r.estado === "en_taller" && r.otId ? `En el taller · ${numeroOT(r.otId)}` : ETIQUETA_ESTADO[r.estado];
+  const estado = r.otBorradaEnTaller
+    ? `${numeroOT(r.otId)} borrado en el taller`
+    : r.estado === "en_taller" && r.otId
+      ? `En el taller · ${numeroOT(r.otId)}`
+      : ETIQUETA_ESTADO[r.estado];
   return `
     <tr class="fila-registro ${abierto ? "abierta" : ""}" data-id="${r.id}" title="Clic para ${abierto ? "ocultar" : "ver"} los pagos">
       <td><span class="flecha-registro">▸</span></td>
@@ -166,13 +170,14 @@ function filaRegistroHTML(r) {
       <td>${pesos(r.pagado)}<div style="font-size:0.75rem; color:var(--gris);">${r.pagos.length} pago${r.pagos.length === 1 ? "" : "s"}</div></td>
       <td class="${r.saldo > 0 ? "saldo-pendiente" : "saldo-cero"}">${pesos(r.saldo)}</td>
       <td>${celdaCobroCliente(r)}</td>
-      <td><span class="estado-registro estado-${r.estado}">${escaparHtml(estado)}</span></td>
+      <td><span class="estado-registro estado-${r.otBorradaEnTaller ? "ot_borrada" : r.estado}">${escaparHtml(estado)}</span></td>
     </tr>
     ${abierto ? `<tr class="detalle-registro" data-id="${r.id}"><td colspan="11">${detalleRegistroHTML(r)}</td></tr>` : ""}
   `;
 }
 
 function celdaCobroCliente(r) {
+  if (r.otBorradaEnTaller) return '<span style="color:var(--gris);">—</span>';
   const c = cobroCliente(r);
   if (!c) return '<span style="color:var(--gris);">—</span>';
   if (!c.precio && !c.pagado) return '<span style="color:var(--gris);">Sin precio</span>';
@@ -180,6 +185,9 @@ function celdaCobroCliente(r) {
 }
 
 function pagosClienteHTML(r) {
+  if (r.otBorradaEnTaller) {
+    return `<h3>Pagos del cliente</h3><p class="mensaje-admin error">El pedido ${numeroOT(r.otId)} ya no existe en el taller (lo borraron en Ventas diseños), y con él sus pagos. Si era una prueba, puedes eliminar este registro con el botón de abajo.</p>`;
+  }
   const c = cobroCliente(r);
   if (!c) {
     return `<h3>Pagos del cliente</h3><p class="mensaje-admin error">No se pudo consultar el taller. Recarga la página en un momento.</p>`;
@@ -312,7 +320,8 @@ function detalleRegistroHTML(r) {
   if (r.estado === "en_diseno") acciones.push(`<button type="button" class="btn btn-borde" data-accion="entregado" data-id="${r.id}">📦 Marcar entregado por el diseñador</button>`);
   if (r.estado === "entregado") acciones.push(`<button type="button" class="btn btn-borde" data-accion="en_diseno" data-id="${r.id}">↩ Volver a "En diseño"</button>`);
   if (r.estado !== "en_taller") acciones.push(`<button type="button" class="btn btn-dorado" data-accion="mostrar-envio" data-id="${r.id}">🏭 Enviar al taller</button>`);
-  if (!r.otId && r.pagos.length === 0 && r.pagosCliente.length === 0) acciones.push(`<button type="button" class="btn btn-borde" data-accion="eliminar" data-id="${r.id}" style="color:#b00020; border-color:#b00020;">Eliminar registro</button>`);
+  const sePuedeBorrar = r.otBorradaEnTaller ? r.pagosCliente.every((p) => p.tallerPagoId) : !r.otId && r.pagosCliente.length === 0;
+  if (sePuedeBorrar && r.pagos.length === 0) acciones.push(`<button type="button" class="btn btn-borde" data-accion="eliminar" data-id="${r.id}" style="color:#b00020; border-color:#b00020;">Eliminar registro</button>`);
 
   const archivos = [
     r.archivoStlUrl ? `<a href="${escaparHtml(r.archivoStlUrl)}" target="_blank" rel="noopener">📐 ${escaparHtml(r.archivoStlNombre || "Archivo STL")}</a>` : "📐 Sin archivo STL",
@@ -644,7 +653,7 @@ document.getElementById("cuerpo-registros").addEventListener("click", async (e) 
     } else if (accion === "cancelar-envio") {
       detalle.querySelector(".contenedor-envio").innerHTML = "";
     } else if (accion === "eliminar") {
-      if (!confirm(`¿Eliminar el registro "${r.diseno}" de ${r.cliente}? Esta acción no se puede deshacer.`)) return;
+      if (!confirm(`¿Eliminar el registro "${r.diseno}" de ${r.cliente}?${r.otBorradaEnTaller ? ` (su pedido ${numeroOT(r.otId)} ya no existe en el taller)` : ""} Esta acción no se puede deshacer.`)) return;
       await pedirJSON(`/api/admin/registros-diseno?id=${r.id}`, { method: "DELETE" });
       abiertos.delete(r.id);
       await cargarTodo();

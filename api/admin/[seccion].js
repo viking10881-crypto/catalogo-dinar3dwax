@@ -1347,7 +1347,11 @@ async function manejarRegistrosDiseno(req, res) {
         } catch (err) {
           errorTaller = err.message;
         }
-        for (const r of lista) r.cobroTaller = r.otId ? cobros[`DIS-${r.id}`] || null : null;
+        for (const r of lista) {
+          r.cobroTaller = r.otId ? cobros[`DIS-${r.id}`] || null : null;
+          // El taller respondió y ese OT no está: lo borraron allá.
+          r.otBorradaEnTaller = Boolean(r.otId) && !errorTaller && !r.cobroTaller;
+        }
         res.status(200).json({ registros: lista, errorTaller });
         return;
       }
@@ -1405,11 +1409,26 @@ async function manejarRegistrosDiseno(req, res) {
     }
 
     if (req.method === "DELETE") {
-      if (!(await eliminarRegistroDiseno(id))) {
+      // Ya enviado: solo se borra si el OT ya no existe en el taller (se
+      // pregunta allá en este momento, no se confía en lo que diga la página).
+      let otBorradaEnTaller = false;
+      if (registro.otId) {
+        let cobros;
+        try {
+          cobros = await obtenerCobrosTaller([id]);
+        } catch (err) {
+          res.status(502).json({ error: `No se pudo confirmar con el taller que el pedido ya no existe (${err.message}). Intenta de nuevo.` });
+          return;
+        }
+        if (cobros[`DIS-${id}`]) {
+          res.status(409).json({ error: `No se puede eliminar: el pedido ${"OT-" + String(registro.otId).padStart(4, "0")} todavía existe en el taller. Si fue un error, bórralo primero allá (Ventas diseños).` });
+          return;
+        }
+        otBorradaEnTaller = true;
+      }
+      if (!(await eliminarRegistroDiseno(id, { otBorradaEnTaller }))) {
         res.status(409).json({
-          error: registro.otId
-            ? "No se puede eliminar: ya se envió al taller."
-            : "No se puede eliminar: ya tiene pagos (al diseñador o del cliente). Elimina primero esos pagos si fueron un error.",
+          error: "No se puede eliminar: ya tiene pagos al diseñador (o pagos del cliente que no han pasado al taller). Elimina primero esos pagos si fueron un error.",
         });
         return;
       }
