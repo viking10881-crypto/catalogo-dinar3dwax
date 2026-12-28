@@ -92,9 +92,14 @@
 
     <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:12px;">
       <div>
-        <label for="filtro-mes" style="display:block; font-size:0.78rem; color:var(--gris);">Mes</label>
-        <input type="month" id="filtro-mes">
+        <label for="filtro-busqueda" style="display:block; font-size:0.78rem; color:var(--gris);">Buscar</label>
+        <input type="text" id="filtro-busqueda" placeholder="Ej: almuerzo, arriendo..." style="min-width:200px;">
       </div>
+      <div>
+        <label for="filtro-periodo" style="display:block; font-size:0.78rem; color:var(--gris);">Ver por</label>
+        <select id="filtro-periodo"></select>
+      </div>
+      <div id="control-periodo" style="display:flex; gap:6px; align-items:flex-end;"></div>
       <div>
         <label for="filtro-estado" style="display:block; font-size:0.78rem; color:var(--gris);">Estado</label>
         <select id="filtro-estado"><option value="">Todos</option></select>
@@ -107,10 +112,16 @@
         <label for="filtro-categoria" style="display:block; font-size:0.78rem; color:var(--gris);">Categoría</label>
         <select id="filtro-categoria"><option value="">Todas</option></select>
       </div>
+      <div>
+        <label for="filtro-medio" style="display:block; font-size:0.78rem; color:var(--gris);">Medio de pago</label>
+        <select id="filtro-medio"><option value="">Todos</option></select>
+      </div>
       <label style="display:flex; align-items:center; gap:6px; cursor:pointer; padding-bottom:8px;">
         <input type="checkbox" id="filtro-por-verificar" style="width:auto;"> Medio de pago por verificar
       </label>
+      <button type="button" id="btn-limpiar-filtros" class="btn btn-borde" style="padding:6px 12px; font-size:0.8rem;">Limpiar filtros</button>
     </div>
+    <div id="resumen-filtro" style="margin:0 0 12px; padding:10px 14px; background:#faf6ec; border:1px solid #e8dcc0; border-radius:8px; font-size:0.88rem;"></div>
 
     <div style="overflow-x:auto;">
       <table class="tabla-admin">
@@ -141,6 +152,7 @@
 
 <script src="/admin/js/admin.js?v=7"></script>
 <script src="/admin/js/layout.js?v=9"></script>
+<script src="/admin/js/filtro-periodo.js?v=1"></script>
 <script>
 // Mismos valores que lib/gastos.js (el servidor valida contra esa lista).
 const TIPOS_GASTO = [
@@ -163,6 +175,15 @@ const CATEGORIAS_GASTO = [
 ];
 
 let todosLosGastos = [];
+document.getElementById("filtro-periodo").innerHTML = OPCIONES_VER_POR_HTML;
+// Por la fecha del gasto (la misma de la rentabilidad); un gasto pendiente
+// sin fecha solo se ve con "Todas las fechas".
+const periodo = crearFiltroPeriodo({
+  select: document.getElementById("filtro-periodo"),
+  contenedor: document.getElementById("control-periodo"),
+  alCambiar: () => renderizarTabla(),
+  fechas: () => todosLosGastos.map((g) => g.fecha),
+});
 
 const etiquetaDe = (lista, valor) => lista.find((x) => x.valor === valor)?.etiqueta || valor;
 const opciones = (lista) => lista.map((x) => `<option value="${x.valor}">${x.etiqueta}</option>`).join("");
@@ -173,14 +194,19 @@ function formatearFechaCorta(iso) {
 }
 
 function gastosFiltrados() {
-  const mes = document.getElementById("filtro-mes").value;
+  const busqueda = textoBuscable(document.getElementById("filtro-busqueda").value.trim());
+  const medio = document.getElementById("filtro-medio").value;
   const estado = document.getElementById("filtro-estado").value;
   const tipo = document.getElementById("filtro-tipo").value;
   const categoria = document.getElementById("filtro-categoria").value;
   const porVerificar = document.getElementById("filtro-por-verificar").checked;
   return todosLosGastos.filter((g) => {
-    // Un gasto sin fecha (pendiente) no cae en ningún mes: con el filtro de mes no se muestra.
-    if (mes && !(g.fecha || "").startsWith(mes)) return false;
+    if (busqueda) {
+      const texto = textoBuscable(`${g.descripcion} ${g.categoria} ${g.establecimiento} ${g.notas}`);
+      if (!texto.includes(busqueda)) return false;
+    }
+    if (!periodo.incluye(g.fecha)) return false;
+    if (medio && g.medioPago !== medio) return false;
     if (estado && g.estado !== estado) return false;
     if (tipo && g.tipo !== tipo) return false;
     if (categoria && g.categoria !== categoria) return false;
@@ -225,10 +251,38 @@ function renderizarAvisos() {
 function renderizarTabla() {
   const cuerpo = document.getElementById("cuerpo-tabla-gastos");
   const lista = gastosFiltrados();
-  document.getElementById("total-gastos").textContent = formatearPrecioAdmin(lista.reduce((s, g) => s + g.monto, 0));
+  const total = lista.reduce((s, g) => s + g.monto, 0);
+  document.getElementById("total-gastos").textContent = formatearPrecioAdmin(total);
+  renderizarResumen(lista, total);
   cuerpo.innerHTML = lista.length
     ? lista.map(filaGastoHTML).join("")
     : `<tr><td colspan="7" class="tabla-vacia">${todosLosGastos.length ? "Ningún gasto coincide con los filtros." : "Todavía no hay gastos registrados."}</td></tr>`;
+}
+
+/** Qué se está viendo: periodo + filtros, cantidad, total y total por medio de pago. */
+function renderizarResumen(lista, total) {
+  const valor = (id) => document.getElementById(id).value;
+  const busqueda = valor("filtro-busqueda").trim();
+  const filtros = [
+    valor("filtro-estado") ? etiquetaDe(ESTADOS_GASTO, valor("filtro-estado")) : "",
+    valor("filtro-tipo") ? etiquetaDe(TIPOS_GASTO, valor("filtro-tipo")) : "",
+    valor("filtro-categoria"),
+    valor("filtro-medio") ? etiquetaMedioPago(valor("filtro-medio")) : "",
+    document.getElementById("filtro-por-verificar").checked ? "Medio por verificar" : "",
+    busqueda ? `"${busqueda}"` : "",
+  ].filter(Boolean);
+  // Los retiros del dueño salen de caja pero no son gasto del negocio (no
+  // restan en la rentabilidad): se dice cuánto de lo mostrado son retiros.
+  const retiros = lista.filter((g) => g.tipo === "retiro_dueno").reduce((s, g) => s + g.monto, 0);
+  const pendientes = lista.filter((g) => g.estado === "pendiente").reduce((s, g) => s + g.monto, 0);
+  const notas = [
+    retiros && retiros < total ? `incluye ${formatearPrecioAdmin(retiros)} de retiros del dueño` : "",
+    pendientes && pendientes < total ? `incluye ${formatearPrecioAdmin(pendientes)} pendientes de confirmar, que no cuentan en Finanzas` : "",
+  ].filter(Boolean);
+  document.getElementById("resumen-filtro").innerHTML = `
+    <strong>${escaparHtml(periodo.nombre())}</strong>${filtros.length ? ` · ${escaparHtml(filtros.join(" · "))}` : ""}
+    — ${lista.length} ${lista.length === 1 ? "gasto" : "gastos"} · <strong>${formatearPrecioAdmin(total)}</strong>${notas.length ? ` <span style="color:var(--gris);">(${notas.join("; ")})</span>` : ""}
+    ${lista.length && !valor("filtro-medio") ? `<div style="margin-top:4px; color:var(--gris);">${desgloseMedioPagoHTML(lista)}</div>` : ""}`;
 }
 
 async function cargarTabla() {
@@ -242,6 +296,7 @@ async function cargarTabla() {
     const datos = await r.json();
     if (!r.ok) throw new Error(datos.error || "No se pudo cargar");
     todosLosGastos = datos;
+    periodo.redibujar();
     renderizarAvisos();
     renderizarTabla();
   } catch (err) {
@@ -301,21 +356,31 @@ document.getElementById("gasto-medio").innerHTML = opcionesMedioPagoHTML();
 document.getElementById("filtro-estado").innerHTML += opciones(ESTADOS_GASTO);
 document.getElementById("filtro-tipo").innerHTML += opciones(TIPOS_GASTO);
 document.getElementById("filtro-categoria").innerHTML += [...CATEGORIAS_GASTO, CATEGORIA_RETIRO].map((c) => `<option value="${c}">${c}</option>`).join("");
+document.getElementById("filtro-medio").innerHTML += opcionesMedioPagoHTML();
 
 document.getElementById("gasto-estado").addEventListener("change", actualizarCamposEstado);
 document.getElementById("gasto-tipo").addEventListener("change", actualizarCamposTipo);
 document.getElementById("btn-mostrar-form").addEventListener("click", () => mostrarFormulario(null));
 document.getElementById("btn-cancelar-form").addEventListener("click", ocultarFormulario);
-for (const id of ["filtro-mes", "filtro-estado", "filtro-tipo", "filtro-categoria", "filtro-por-verificar"]) {
+for (const id of ["filtro-estado", "filtro-tipo", "filtro-categoria", "filtro-medio", "filtro-por-verificar"]) {
   document.getElementById(id).addEventListener("change", renderizarTabla);
 }
+document.getElementById("filtro-busqueda").addEventListener("input", renderizarTabla);
+
+function limpiarFiltros() {
+  for (const id of ["filtro-busqueda", "filtro-estado", "filtro-tipo", "filtro-categoria", "filtro-medio"]) document.getElementById(id).value = "";
+  document.getElementById("filtro-por-verificar").checked = false;
+  periodo.limpiar();
+}
+document.getElementById("btn-limpiar-filtros").addEventListener("click", () => {
+  limpiarFiltros();
+  renderizarTabla();
+});
 
 document.getElementById("avisos-gastos").addEventListener("click", (e) => {
   const boton = e.target.closest("button[data-aviso]");
   if (!boton) return;
-  document.getElementById("filtro-mes").value = "";
-  document.getElementById("filtro-tipo").value = "";
-  document.getElementById("filtro-categoria").value = "";
+  limpiarFiltros();
   const esMedio = boton.getAttribute("data-aviso") === "medio";
   document.getElementById("filtro-estado").value = esMedio ? "pagado" : "pendiente";
   document.getElementById("filtro-por-verificar").checked = esMedio;
