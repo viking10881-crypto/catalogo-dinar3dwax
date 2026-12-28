@@ -567,19 +567,27 @@ async function manejarTrabajadores(req, res) {
   if (req.method === "DELETE") {
     try {
       const trabajador = await obtenerTrabajador(id);
-      await eliminarTrabajador(id);
+      if (!trabajador) {
+        res.status(404).json({ error: "El colaborador no existe" });
+        return;
+      }
+      const { eliminado, pagos } = await eliminarTrabajador(id);
+      if (!eliminado) {
+        res.status(409).json({
+          error: `No se puede eliminar: tiene ${pagos} pago${pagos === 1 ? "" : "s"} registrado${pagos === 1 ? "" : "s"} y se borrarían de Finanzas. Si ya no trabaja con ustedes, desmarca "Activo" para dejarlo inactivo.`,
+        });
+        return;
+      }
 
       // Igual que con las imágenes de producto: nunca debe bloquear la
       // respuesta si falla el borrado del archivo en Blob.
-      if (trabajador?.fotoUrl && esUrlDeNuestroBlob(trabajador.fotoUrl)) {
+      if (trabajador.fotoUrl && esUrlDeNuestroBlob(trabajador.fotoUrl)) {
         del(trabajador.fotoUrl).catch((err) => console.error("No se pudo borrar foto:", trabajador.fotoUrl, err));
       }
 
       res.status(200).json({ ok: true });
     } catch (err) {
       console.error("Error eliminando trabajador:", err);
-      // El borrado de un trabajador con pagos ya registrados también borra
-      // esos pagos (ON DELETE CASCADE): se avisa en el propio admin, no aquí.
       res.status(500).json({ error: "No se pudo eliminar el trabajador" });
     }
     return;
