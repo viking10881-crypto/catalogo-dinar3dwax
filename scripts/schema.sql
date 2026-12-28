@@ -159,6 +159,24 @@ ALTER TABLE pagos_trabajadores ADD COLUMN IF NOT EXISTS registro_diseno_id INTEG
 ALTER TABLE pagos_trabajadores ADD COLUMN IF NOT EXISTS tipo_pago TEXT;
 CREATE INDEX IF NOT EXISTS pagos_trabajadores_registro_diseno_idx ON pagos_trabajadores (registro_diseno_id);
 
+-- Pagos del CLIENTE por un diseño (adelanto / abono / pago completo) hechos
+-- antes de enviarlo al taller. Mientras taller_pago_id es null cuentan como
+-- entrada en Finanzas desde aquí. Al enviar el diseño al taller se vuelven
+-- pagos del OT (taller_pago_id = id del pago allá) y desde entonces los
+-- cuenta el taller, no esta tabla. Los pagos de un diseño que ya está en el
+-- taller se registran directo allá (no pasan por esta tabla).
+CREATE TABLE IF NOT EXISTS pagos_cliente_diseno (
+  id SERIAL PRIMARY KEY,
+  registro_diseno_id INTEGER NOT NULL REFERENCES registros_diseno(id) ON DELETE RESTRICT,
+  fecha DATE NOT NULL,
+  monto NUMERIC(12, 2) NOT NULL CHECK (monto > 0),
+  tipo TEXT NOT NULL CHECK (tipo IN ('adelanto', 'abono', 'pago_completo')),
+  medio_pago TEXT NOT NULL CHECK (medio_pago IN ('efectivo', 'transferencia', 'consignacion', 'tarjeta')),
+  taller_pago_id INTEGER,
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS pagos_cliente_diseno_registro_idx ON pagos_cliente_diseno (registro_diseno_id);
+
 -- Solicitudes de diseño personalizado (página pública personalizados.html):
 -- el cliente describe la joya que quiere y opcionalmente adjunta una
 -- referencia (imagen/boceto/PDF, subida directo a Blob). Se gestionan desde

@@ -89,7 +89,7 @@ function renderTarjetasFinanzas(d) {
   const SIN_TALLER = "Falta el taller: sin ventas ni cobros";
   const dinero = (v) => (conTaller ? formatearPrecioAdmin(v) : "—");
   tarjetasFinanzas(document.getElementById("grid-finanzas-flujo"), [
-    { icono: "⬇️", valor: conTaller ? formatearPrecioAdmin(f.entradas) : "—", etiqueta: "Entradas", detalle: `Taller ${dinero(f.cobradoTaller)} · Catálogo ${formatearPrecioAdmin(f.cobradoCatalogo)} · Vitrina ${formatearPrecioAdmin(f.cobradoVitrina || 0)}` },
+    { icono: "⬇️", valor: conTaller ? formatearPrecioAdmin(f.entradas) : "—", etiqueta: "Entradas", detalle: `Taller ${dinero(f.cobradoTaller)} · Catálogo ${formatearPrecioAdmin(f.cobradoCatalogo)} · Vitrina ${formatearPrecioAdmin(f.cobradoVitrina || 0)}${f.cobradoDisenos ? ` · Abonos de diseños ${formatearPrecioAdmin(f.cobradoDisenos)}` : ""}` },
     { icono: "⬆️", valor: formatearPrecioAdmin(f.salidas), etiqueta: "Salidas" },
     { icono: "🕯️", valor: formatearPrecioAdmin(f.comprasCera + f.comprasOtrosMateriales), etiqueta: "Compras de materiales", detalle: `Cera ${formatearPrecioAdmin(f.comprasCera)} · Otros ${formatearPrecioAdmin(f.comprasOtrosMateriales)}` },
     { icono: "👥", valor: formatearPrecioAdmin(f.pagosColaboradores), etiqueta: "Pagos a colaboradores" },

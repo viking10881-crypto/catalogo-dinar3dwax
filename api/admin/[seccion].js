@@ -25,10 +25,20 @@ import {
   actualizarEstadoPedido,
   guardarEstadoProduccion,
 } from "../../lib/pedidos.js";
-import { enviarAProduccion, obtenerOpcionesTaller, enviarDisenoAlTaller } from "../../lib/produccion.js";
+import {
+  enviarAProduccion,
+  obtenerOpcionesTaller,
+  enviarDisenoAlTaller,
+  obtenerCobrosTaller,
+  registrarPagoClienteEnTaller,
+} from "../../lib/produccion.js";
 import {
   TIPOS_PAGO_REGISTRO,
   METODOS_PAGO_REGISTRO,
+  TIPOS_PAGO_CLIENTE,
+  MEDIOS_PAGO_CLIENTE,
+  registrarPagoClienteLocal,
+  eliminarPagoClienteLocal,
   listarRegistrosDiseno,
   obtenerRegistroDiseno,
   crearRegistroDiseno,
@@ -1326,7 +1336,19 @@ async function manejarRegistrosDiseno(req, res) {
         return;
       }
       if (req.method === "GET") {
-        res.status(200).json(await listarRegistrosDiseno());
+        // Los que ya están en el taller traen su cobro de allá (precio del
+        // OT, pagos del cliente, saldo). Si el taller no responde, la lista
+        // sale igual y la página avisa.
+        const lista = await listarRegistrosDiseno();
+        let cobros = {};
+        let errorTaller = null;
+        try {
+          cobros = await obtenerCobrosTaller(lista.filter((r) => r.otId).map((r) => r.id));
+        } catch (err) {
+          errorTaller = err.message;
+        }
+        for (const r of lista) r.cobroTaller = r.otId ? cobros[`DIS-${r.id}`] || null : null;
+        res.status(200).json({ registros: lista, errorTaller });
         return;
       }
       if (req.method === "POST") {
@@ -1387,7 +1409,7 @@ async function manejarRegistrosDiseno(req, res) {
         res.status(409).json({
           error: registro.otId
             ? "No se puede eliminar: ya se envió al taller."
-            : "No se puede eliminar: ya tiene pagos al diseñador. Elimina primero esos pagos si fueron un error.",
+            : "No se puede eliminar: ya tiene pagos (al diseñador o del cliente). Elimina primero esos pagos si fueron un error.",
         });
         return;
       }
@@ -1431,6 +1453,52 @@ async function manejarRegistrosDiseno(req, res) {
       return;
     }
 
+    if (req.method === "POST" && accion === "pago-cliente") {
+      const body = req.body || {};
+      const pago = {
+        tipo: String(body.tipo || ""),
+        medioPago: String(body.medioPago || ""),
+        monto: Number(body.monto),
+        fecha: String(body.fecha || "").trim() || hoyBogota(),
+      };
+      const errores = [];
+      if (!TIPOS_PAGO_CLIENTE.includes(pago.tipo)) errores.push("Elige si es adelanto, abono o pago total");
+      if (!MEDIOS_PAGO_CLIENTE.includes(pago.medioPago)) errores.push("Elige el medio de pago");
+      if (!(Number.isFinite(pago.monto) && pago.monto > 0)) errores.push("El monto debe ser mayor a 0");
+      if (!esFechaValida(pago.fecha)) errores.push("Fecha inválida");
+      if (errores.length) {
+        res.status(400).json({ error: errores.join(". ") });
+        return;
+      }
+      if (registro.otId) {
+        // Ya en el taller: el pago es del pedido de allá (cuenta de cobro).
+        try {
+          const r = await registrarPagoClienteEnTaller(id, pago);
+          res.status(201).json({ ok: true, enTaller: true, pagoId: r.pagoId });
+        } catch (err) {
+          res.status(409).json({ error: err.message });
+        }
+        return;
+      }
+      const pagoId = await registrarPagoClienteLocal(id, pago);
+      if (!pagoId) {
+        res.status(409).json({ error: "Este diseño se acaba de enviar al taller: recarga la página y registra el pago de nuevo." });
+        return;
+      }
+      res.status(201).json({ ok: true, enTaller: false, pagoId });
+      return;
+    }
+
+    if (req.method === "POST" && accion === "eliminar-pago-cliente") {
+      const pagoId = Number((req.body || {}).pagoId);
+      if (!(Number.isInteger(pagoId) && pagoId > 0) || !(await eliminarPagoClienteLocal(id, pagoId))) {
+        res.status(409).json({ error: "Ese pago ya pasó al taller: se corrige allá, en el pedido o en la cuenta de cobro." });
+        return;
+      }
+      res.status(200).json({ ok: true });
+      return;
+    }
+
     if (req.method === "POST" && accion === "estado") {
       const estado = String((req.body || {}).estado || "");
       if (!(await cambiarEstadoRegistro(id, estado))) {
@@ -1468,7 +1536,7 @@ async function manejarRegistrosDiseno(req, res) {
         res.status(502).json({ error: err.message });
         return;
       }
-      await marcarEnviadoAlTaller(id, resultado.otId);
+      await marcarEnviadoAlTaller(id, resultado.otId, resultado.pagosTaller);
       res.status(200).json({ ok: true, otId: resultado.otId, yaExistia: !!resultado.yaExistia, precioTotal: resultado.precioTotal ?? null });
       return;
     }

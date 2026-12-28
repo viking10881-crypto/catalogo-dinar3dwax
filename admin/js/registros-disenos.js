@@ -8,6 +8,9 @@
 
 const ETIQUETA_ESTADO = { en_diseno: "En diseño", entregado: "Entregado por el diseñador", en_taller: "En el taller" };
 const ETIQUETA_TIPO_PAGO = { abono: "Abono", pago_total: "Pago total" };
+const ETIQUETA_TIPO_PAGO_CLIENTE = { adelanto: "Adelanto", abono: "Abono", pago_completo: "Pago total" };
+const ETIQUETA_MEDIO = { efectivo: "Efectivo", transferencia: "Transferencia", consignacion: "Consignación", tarjeta: "Tarjeta", sin_dato: "Sin dato" };
+let errorTaller = null;
 
 let registros = [];
 let colaboradores = [];
@@ -48,9 +51,13 @@ async function cargarTodo() {
       pedirJSON("/api/admin/registros-diseno"),
       pedirJSON("/api/admin/trabajadores"),
     ]);
-    registros = lista;
+    registros = lista.registros;
+    errorTaller = lista.errorTaller;
     colaboradores = trabajadores;
-    mensaje.textContent = "";
+    mensaje.textContent = errorTaller
+      ? `⚠ No se pudo consultar el taller (${errorTaller}): los pagos del cliente de los diseños que ya están allá no se muestran ahora.`
+      : "";
+    mensaje.className = errorTaller ? "mensaje-admin error" : "mensaje-admin";
     renderFiltroDisenador();
     renderResumen();
     renderTabla();
@@ -60,17 +67,50 @@ async function cargarTodo() {
   }
 }
 
+/**
+ * Cobro al cliente de un registro. Antes de ir al taller: contra el precio
+ * al cliente, con los pagos guardados aquí. Ya en el taller: el pedido
+ * completo de allá (servicio + diseño) con todos sus pagos. null = está en
+ * el taller pero el taller no respondió.
+ */
+function cobroCliente(r) {
+  if (r.otId) {
+    const c = r.cobroTaller;
+    if (!c) return null;
+    return {
+      enTaller: true,
+      precio: c.precioTotal,
+      pagado: c.pagado,
+      saldo: c.saldo,
+      pagos: c.pagos.map((p) => ({ id: p.id, fecha: p.fecha, monto: p.monto, tipo: p.tipo, medioPago: p.medioPago, local: false })),
+    };
+  }
+  const pagado = r.pagadoCliente;
+  return {
+    enTaller: false,
+    precio: r.precioCliente,
+    pagado,
+    saldo: Math.max(r.precioCliente - pagado, 0),
+    pagos: r.pagosCliente.map((p) => ({ ...p, local: true })),
+  };
+}
+
 function renderResumen() {
   const valor = registros.reduce((s, r) => s + r.valorDiseno, 0);
   const pagado = registros.reduce((s, r) => s + r.pagado, 0);
   const saldo = registros.reduce((s, r) => s + r.saldo, 0);
   const conSaldo = registros.filter((r) => r.saldo > 0).length;
+  const cobros = registros.map(cobroCliente).filter(Boolean);
+  const cobradoClientes = cobros.reduce((s, c) => s + c.pagado, 0);
+  const porCobrarClientes = cobros.reduce((s, c) => s + c.saldo, 0);
   const cuenta = (estado) => registros.filter((r) => r.estado === estado).length;
   const n = (x, singular, plural) => `${x} ${x === 1 ? singular : plural}`;
   tarjetasFinanzas(document.getElementById("grid-resumen-registros"), [
     { icono: "🎨", valor: pesos(valor), etiqueta: "Valor de los diseños", detalle: n(registros.length, "registro", "registros") },
     { icono: "💵", valor: pesos(pagado), etiqueta: "Pagado a diseñadores", detalle: "Abonos y pagos totales" },
     { icono: "⏳", valor: pesos(saldo), etiqueta: "Saldo por pagar", detalle: `${n(conSaldo, "diseño", "diseños")} con saldo`, color: saldo > 0 ? "#b00020" : "" },
+    { icono: "🧾", valor: pesos(cobradoClientes), etiqueta: "Cobrado a clientes", detalle: "Adelantos, abonos y pagos" },
+    { icono: "📥", valor: pesos(porCobrarClientes), etiqueta: "Por cobrar a clientes", detalle: "Diseño (y servicio si ya está en el taller)", color: porCobrarClientes > 0 ? "#b00020" : "" },
     { icono: "✏️", valor: String(cuenta("en_diseno")), etiqueta: "En diseño" },
     { icono: "📦", valor: String(cuenta("entregado")), etiqueta: "Entregados, por enviar al taller" },
     { icono: "🏭", valor: String(cuenta("en_taller")), etiqueta: "En el taller" },
@@ -123,10 +163,92 @@ function filaRegistroHTML(r) {
       <td>${pesos(r.valorDiseno)}</td>
       <td>${pesos(r.pagado)}<div style="font-size:0.75rem; color:var(--gris);">${r.pagos.length} pago${r.pagos.length === 1 ? "" : "s"}</div></td>
       <td class="${r.saldo > 0 ? "saldo-pendiente" : "saldo-cero"}">${pesos(r.saldo)}</td>
+      <td>${celdaCobroCliente(r)}</td>
       <td><span class="estado-registro estado-${r.estado}">${escaparHtml(estado)}</span></td>
     </tr>
-    ${abierto ? `<tr class="detalle-registro" data-id="${r.id}"><td colspan="10">${detalleRegistroHTML(r)}</td></tr>` : ""}
+    ${abierto ? `<tr class="detalle-registro" data-id="${r.id}"><td colspan="11">${detalleRegistroHTML(r)}</td></tr>` : ""}
   `;
+}
+
+function celdaCobroCliente(r) {
+  const c = cobroCliente(r);
+  if (!c) return '<span style="color:var(--gris);">—</span>';
+  if (!c.precio && !c.pagado) return '<span style="color:var(--gris);">Sin precio</span>';
+  return `${pesos(c.pagado)}<div style="font-size:0.75rem;" class="${c.saldo > 0 ? "saldo-pendiente" : "saldo-cero"}">${c.saldo > 0 ? `debe ${pesos(c.saldo)}` : "al día"}</div>`;
+}
+
+function pagosClienteHTML(r) {
+  const c = cobroCliente(r);
+  if (!c) {
+    return `<h3>Pagos del cliente</h3><p class="mensaje-admin error">No se pudo consultar el taller. Recarga la página en un momento.</p>`;
+  }
+  const filas = c.pagos.length
+    ? c.pagos
+        .map(
+          (p) => `
+        <tr>
+          <td>${fechaCorta(p.local ? p.fecha : new Date(p.fecha).toLocaleDateString("sv-SE", { timeZone: "America/Bogota" }))}</td>
+          <td>${ETIQUETA_TIPO_PAGO_CLIENTE[p.tipo] || escaparHtml(p.tipo)}</td>
+          <td>${ETIQUETA_MEDIO[p.medioPago] || escaparHtml(p.medioPago)}</td>
+          <td>${pesos(p.monto)}</td>
+          <td style="text-align:right;">${
+            p.local
+              ? `<button type="button" class="btn-eliminar-pago-cliente" data-pago="${p.id}" style="background:none; border:0; color:#b00020; cursor:pointer; font-size:0.8rem;">Eliminar</button>`
+              : ""
+          }</td>
+        </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="5" style="color:var(--gris);">El cliente todavía no ha hecho pagos.</td></tr>`;
+  const explicacion = c.enTaller
+    ? `Pedido ${numeroOT(r.otId)} en el taller: total ${pesos(c.precio)} (servicio + diseño). Los pagos se guardan en ese pedido y salen en su cuenta de cobro; para corregir uno, hazlo en el taller.`
+    : `Antes de enviarlo al taller. Precio al cliente del diseño: ${pesos(c.precio)}. Al enviarlo, estos pagos pasan al pedido del taller y a su cuenta de cobro.`;
+  return `
+    <h3>Pagos del cliente · ${escaparHtml(r.cliente)}</h3>
+    <p style="font-size:0.8rem; color:var(--gris); margin:0 0 8px;">${explicacion}</p>
+    <div class="bloques">
+      <div>
+        <table class="tabla-pagos-registro">
+          <thead><tr><th>Fecha</th><th>Tipo</th><th>Medio</th><th>Monto</th><th></th></tr></thead>
+          <tbody>${filas}</tbody>
+          <tfoot><tr><td colspan="3" style="text-align:right;"><strong>Pagado / total</strong></td><td colspan="2"><strong>${pesos(c.pagado)}</strong> de ${pesos(c.precio)} · <span class="${c.saldo > 0 ? "saldo-pendiente" : "saldo-cero"}">${c.saldo > 0 ? `debe ${pesos(c.saldo)}` : "al día"}</span></td></tr></tfoot>
+        </table>
+      </div>
+      <div>
+        ${c.enTaller && c.saldo <= 0 ? `<p class="mensaje-admin" style="color:#1e7a3a;">✔ El cliente pagó completo el pedido del taller.</p>` : `
+        <form class="form-pago-cliente form-en-linea" data-id="${r.id}">
+          <div>
+            <label>Tipo</label>
+            <select name="tipo">
+              <option value="adelanto">Adelanto</option>
+              <option value="abono">Abono</option>
+              ${c.saldo > 0 ? `<option value="pago_completo">Pago total (${pesos(c.saldo)})</option>` : ""}
+            </select>
+          </div>
+          <div>
+            <label>Medio de pago</label>
+            <select name="medioPago">
+              <option value="efectivo">Efectivo</option>
+              <option value="transferencia">Transferencia</option>
+              <option value="consignacion">Consignación</option>
+              <option value="tarjeta">Tarjeta</option>
+            </select>
+          </div>
+          <div>
+            <label>Monto</label>
+            <input type="number" name="monto" min="1" step="1" required>
+          </div>
+          <div>
+            <label>Fecha</label>
+            <input type="date" name="fecha" value="${hoy()}" required>
+          </div>
+          <div style="grid-column:1 / -1; display:flex; gap:10px; align-items:center;">
+            <button type="submit" class="btn btn-dorado">Registrar pago del cliente</button>
+            <span class="mensaje-admin mensaje-pago-cliente"></span>
+          </div>
+        </form>`}
+      </div>
+    </div>`;
 }
 
 function detalleRegistroHTML(r) {
@@ -188,7 +310,7 @@ function detalleRegistroHTML(r) {
   if (r.estado === "en_diseno") acciones.push(`<button type="button" class="btn btn-borde" data-accion="entregado" data-id="${r.id}">📦 Marcar entregado por el diseñador</button>`);
   if (r.estado === "entregado") acciones.push(`<button type="button" class="btn btn-borde" data-accion="en_diseno" data-id="${r.id}">↩ Volver a "En diseño"</button>`);
   if (r.estado !== "en_taller") acciones.push(`<button type="button" class="btn btn-dorado" data-accion="mostrar-envio" data-id="${r.id}">🏭 Enviar al taller</button>`);
-  if (!r.otId && r.pagos.length === 0) acciones.push(`<button type="button" class="btn btn-borde" data-accion="eliminar" data-id="${r.id}" style="color:#b00020; border-color:#b00020;">Eliminar registro</button>`);
+  if (!r.otId && r.pagos.length === 0 && r.pagosCliente.length === 0) acciones.push(`<button type="button" class="btn btn-borde" data-accion="eliminar" data-id="${r.id}" style="color:#b00020; border-color:#b00020;">Eliminar registro</button>`);
 
   const archivos = [
     r.archivoStlUrl ? `<a href="${escaparHtml(r.archivoStlUrl)}" target="_blank" rel="noopener">📐 ${escaparHtml(r.archivoStlNombre || "Archivo STL")}</a>` : "📐 Sin archivo STL",
@@ -206,10 +328,11 @@ function detalleRegistroHTML(r) {
         </table>
       </div>
       <div>
-        <h3>Registrar pago</h3>
+        <h3>Registrar pago al diseñador</h3>
         ${puedePagar || !r.trabajadorId || r.saldo <= 0 ? formPago : ""}
       </div>
     </div>
+    <div style="margin-top:18px; padding-top:14px; border-top:1px dashed #e0d3b0;">${pagosClienteHTML(r)}</div>
     <div style="margin-top:12px; font-size:0.85rem; color:var(--gris);">
       ${archivos} · Precio al cliente: <strong>${pesos(r.precioCliente)}</strong>${r.clienteTelefono ? ` · Tel. ${escaparHtml(r.clienteTelefono)}` : ""}${r.notas ? `<br>📝 ${escaparHtml(r.notas)}` : ""}
       ${r.otId ? `<br>🏭 Enviado al taller como <strong>${numeroOT(r.otId)}</strong> (pestaña Ventas diseños)${r.enviadoTallerEn ? ` el ${fechaCorta(r.enviadoTallerEn)}` : ""}.` : ""}
@@ -229,7 +352,7 @@ function renderTabla() {
     : "";
   cuerpo.innerHTML = filas.length
     ? filas.map(filaRegistroHTML).join("")
-    : `<tr><td colspan="10" class="tabla-vacia">${registros.length ? "Ningún registro coincide con el filtro." : "Todavía no hay registros. Usa “+ Nuevo registro”."}</td></tr>`;
+    : `<tr><td colspan="11" class="tabla-vacia">${registros.length ? "Ningún registro coincide con el filtro." : "Todavía no hay registros. Usa “+ Nuevo registro”."}</td></tr>`;
 }
 
 /* ===================== Formulario de registro ===================== */
@@ -409,6 +532,7 @@ async function mostrarFormularioEnvio(r, contenedor) {
         Se crea un pedido para <strong>${escaparHtml(r.cliente)}</strong> en la pestaña <strong>Ventas diseños</strong> del taller, con su cuenta de cobro.
         Valor = servicio × peso (con el descuento del cliente) + <strong>${pesos(r.precioCliente)}</strong> del diseño al cliente.
         ${r.archivoStlUrl ? "Se envía el archivo STL." : "⚠ Este registro no tiene archivo STL: el taller lo tendrá que subir."}
+        ${r.pagadoCliente > 0 ? `Los ${pesos(r.pagadoCliente)} que ya pagó el cliente pasan al pedido como pagos.` : ""}
       </p>
       <div class="form-en-linea">
         <div>
@@ -485,6 +609,21 @@ document.getElementById("cuerpo-registros").addEventListener("click", async (e) 
     return;
   }
 
+  const eliminarPagoCliente = e.target.closest(".btn-eliminar-pago-cliente");
+  if (eliminarPagoCliente) {
+    if (!confirm("¿Eliminar este pago del cliente? También se quita de Finanzas.")) return;
+    try {
+      await pedirJSON(`/api/admin/registros-diseno?id=${r.id}&accion=eliminar-pago-cliente`, {
+        method: "POST",
+        body: JSON.stringify({ pagoId: Number(eliminarPagoCliente.dataset.pago) }),
+      });
+      await cargarTodo();
+    } catch (err) {
+      mostrarError(err);
+    }
+    return;
+  }
+
   const boton = e.target.closest("[data-accion]");
   if (!boton) return;
   const accion = boton.dataset.accion;
@@ -509,6 +648,14 @@ document.getElementById("cuerpo-registros").addEventListener("click", async (e) 
 });
 
 document.getElementById("cuerpo-registros").addEventListener("change", (e) => {
+  // Pago total del cliente: el monto es el saldo.
+  const formCliente = e.target.closest("form.form-pago-cliente");
+  if (formCliente && e.target.name === "tipo") {
+    const c = cobroCliente(registros.find((x) => x.id === Number(formCliente.dataset.id)));
+    formCliente.monto.value = e.target.value === "pago_completo" ? c.saldo : "";
+    formCliente.monto.readOnly = e.target.value === "pago_completo";
+    return;
+  }
   // "Pago total" llena el monto con el saldo; "Abono" lo deja libre.
   const form = e.target.closest("form.form-pago-registro");
   if (!form || e.target.name !== "tipoPago") return;
@@ -540,6 +687,27 @@ document.getElementById("cuerpo-registros").addEventListener("submit", async (e)
     } catch (err) {
       mensaje.textContent = err.message;
       mensaje.className = "mensaje-admin mensaje-pago-registro error";
+      boton.disabled = false;
+    }
+    return;
+  }
+
+  if (form.classList.contains("form-pago-cliente")) {
+    const mensaje = form.querySelector(".mensaje-pago-cliente");
+    try {
+      await pedirJSON(`/api/admin/registros-diseno?id=${id}&accion=pago-cliente`, {
+        method: "POST",
+        body: JSON.stringify({
+          tipo: form.tipo.value,
+          medioPago: form.medioPago.value,
+          monto: Number(form.monto.value),
+          fecha: form.fecha.value,
+        }),
+      });
+      await cargarTodo();
+    } catch (err) {
+      mensaje.textContent = err.message;
+      mensaje.className = "mensaje-admin mensaje-pago-cliente error";
       boton.disabled = false;
     }
     return;
