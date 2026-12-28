@@ -70,7 +70,7 @@ async function cargarTodo() {
 /**
  * Cobro al cliente de un registro. Antes de ir al taller: contra el precio
  * al cliente, con los pagos guardados aquí. Ya en el taller: el pedido
- * completo de allá (servicio + diseño) con todos sus pagos. null = está en
+ * de allá (precio al cliente, todo incluido) con todos sus pagos. null = está en
  * el taller pero el taller no respondió.
  */
 function cobroCliente(r) {
@@ -80,6 +80,8 @@ function cobroCliente(r) {
     return {
       enTaller: true,
       precio: c.precioTotal,
+      precioCera: c.precioCera,
+      precioDiseno: c.precioDiseno,
       pagado: c.pagado,
       saldo: c.saldo,
       pagos: c.pagos.map((p) => ({ id: p.id, fecha: p.fecha, monto: p.monto, tipo: p.tipo, medioPago: p.medioPago, local: false })),
@@ -110,7 +112,7 @@ function renderResumen() {
     { icono: "💵", valor: pesos(pagado), etiqueta: "Pagado a diseñadores", detalle: "Abonos y pagos totales" },
     { icono: "⏳", valor: pesos(saldo), etiqueta: "Saldo por pagar", detalle: `${n(conSaldo, "diseño", "diseños")} con saldo`, color: saldo > 0 ? "#b00020" : "" },
     { icono: "🧾", valor: pesos(cobradoClientes), etiqueta: "Cobrado a clientes", detalle: "Adelantos, abonos y pagos" },
-    { icono: "📥", valor: pesos(porCobrarClientes), etiqueta: "Por cobrar a clientes", detalle: "Diseño (y servicio si ya está en el taller)", color: porCobrarClientes > 0 ? "#b00020" : "" },
+    { icono: "📥", valor: pesos(porCobrarClientes), etiqueta: "Por cobrar a clientes", detalle: "Precio al cliente, todo incluido", color: porCobrarClientes > 0 ? "#b00020" : "" },
     { icono: "✏️", valor: String(cuenta("en_diseno")), etiqueta: "En diseño" },
     { icono: "📦", valor: String(cuenta("entregado")), etiqueta: "Entregados, por enviar al taller" },
     { icono: "🏭", valor: String(cuenta("en_taller")), etiqueta: "En el taller" },
@@ -201,8 +203,8 @@ function pagosClienteHTML(r) {
         .join("")
     : `<tr><td colspan="5" style="color:var(--gris);">El cliente todavía no ha hecho pagos.</td></tr>`;
   const explicacion = c.enTaller
-    ? `Pedido ${numeroOT(r.otId)} en el taller: total ${pesos(c.precio)} (servicio + diseño). Los pagos se guardan en ese pedido y salen en su cuenta de cobro; para corregir uno, hazlo en el taller.`
-    : `Antes de enviarlo al taller. Precio al cliente del diseño: ${pesos(c.precio)}. Al enviarlo, estos pagos pasan al pedido del taller y a su cuenta de cobro.`;
+    ? `Pedido ${numeroOT(r.otId)} en el taller: total ${pesos(c.precio)} todo incluido${c.precioCera != null ? ` (cera ${pesos(c.precioCera)} + diseño ${pesos(c.precioDiseno)})` : ""}. Los pagos se guardan en ese pedido y salen en su cuenta de cobro; para corregir uno, hazlo en el taller.`
+    : `Antes de enviarlo al taller. Precio al cliente, todo incluido: ${pesos(c.precio)}. Al enviarlo, estos pagos pasan al pedido del taller y a su cuenta de cobro.`;
   return `
     <h3>Pagos del cliente · ${escaparHtml(r.cliente)}</h3>
     <p style="font-size:0.8rem; color:var(--gris); margin:0 0 8px;">${explicacion}</p>
@@ -530,7 +532,7 @@ async function mostrarFormularioEnvio(r, contenedor) {
       <h3 style="margin-top:0;">Enviar al taller · ${escaparHtml(r.diseno)}</h3>
       <p style="font-size:0.8rem; color:var(--gris); margin:0 0 10px;">
         Se crea un pedido para <strong>${escaparHtml(r.cliente)}</strong> en la pestaña <strong>Ventas diseños</strong> del taller, con su cuenta de cobro.
-        Valor = servicio × peso (con el descuento del cliente) + <strong>${pesos(r.precioCliente)}</strong> del diseño al cliente.
+        El pedido queda por <strong>${pesos(r.precioCliente)}</strong>, el precio al cliente con todo incluido: de ahí sale la cera (servicio × peso, con el descuento del cliente) y lo demás queda como diseño.
         ${r.archivoStlUrl ? "Se envía el archivo STL." : "⚠ Este registro no tiene archivo STL: el taller lo tendrá que subir."}
         ${r.pagadoCliente > 0 ? `Los ${pesos(r.pagadoCliente)} que ya pagó el cliente pasan al pedido como pagos.` : ""}
       </p>
@@ -564,11 +566,16 @@ async function mostrarFormularioEnvio(r, contenedor) {
     const servicio = opcionesTaller.servicios.find((s) => s.id === Number(form.servicioId.value));
     const estimado = precioServicioEstimado(servicio, Number(form.pesoCera.value));
     const sinTarifa = servicio && !(Number(servicio.tarifaPorGramo) > 0) && !(Number(servicio.montoMinimo) > 0);
+    const total = r.precioCliente;
+    const ceraPasaElTotal = !sinTarifa && estimado != null && estimado > total;
+    form.querySelector('button[type="submit"]').disabled = ceraPasaElTotal;
     form.querySelector(".estimado-envio").innerHTML = sinTarifa
-      ? `⚠ <strong>${escaparHtml(servicio.nombre)}</strong> no tiene tarifa en el taller: el pedido quedará solo con el diseño (${pesos(r.precioCliente)}). El valor del servicio se ajusta después en el taller.`
+      ? `⚠ <strong>${escaparHtml(servicio.nombre)}</strong> no tiene tarifa en el taller: la cera queda en $0 y todo el total (${pesos(total)}) queda como diseño. Se puede ajustar después en el taller.`
       : estimado == null
-        ? "Escribe el peso de cera para ver el valor aproximado."
-        : `Valor aproximado: servicio ${pesos(estimado)} + diseño ${pesos(r.precioCliente)} = <strong>${pesos(estimado + r.precioCliente)}</strong> <span style="color:var(--gris);">(antes del descuento del cliente, si tiene)</span>`;
+        ? "Escribe el peso de cera para ver cómo se reparte el total."
+        : ceraPasaElTotal
+          ? `<span style="color:#b00020;">⚠ La cera (${pesos(estimado)}) cuesta más que el precio al cliente (${pesos(total)}). Corrige el precio al cliente o el peso.</span>`
+          : `Total <strong>${pesos(total)}</strong> = cera ${pesos(estimado)} + diseño ${pesos(total - estimado)} <span style="color:var(--gris);">(aproximado: si el cliente tiene descuento, la cera baja y el diseño sube)</span>`;
   };
   form.addEventListener("input", actualizarEstimado);
   actualizarEstimado();
