@@ -40,6 +40,7 @@ import {
   registrarPagoClienteLocal,
   eliminarPagoClienteLocal,
   listarRegistrosDiseno,
+  resumenRegistrosDiseno,
   obtenerRegistroDiseno,
   crearRegistroDiseno,
   actualizarRegistroDiseno,
@@ -1333,6 +1334,29 @@ async function manejarRegistrosDiseno(req, res) {
         } catch (err) {
           res.status(502).json({ error: err.message });
         }
+        return;
+      }
+      if (req.method === "GET" && req.query.resumen) {
+        // Resumen para Inicio, con el mismo periodo de Finanzas.
+        const { desde, hasta } = req.query;
+        const errorRango = validarRango(desde, hasta);
+        if (errorRango) {
+          res.status(400).json({ error: errorRango });
+          return;
+        }
+        const lista = await listarRegistrosDiseno();
+        let cobros = {};
+        let conTaller = true;
+        try {
+          cobros = await obtenerCobrosTaller(lista.filter((r) => r.otId).map((r) => r.id));
+        } catch {
+          conTaller = false;
+        }
+        for (const r of lista) {
+          r.cobroTaller = r.otId ? cobros[`DIS-${r.id}`] || null : null;
+          r.otBorradaEnTaller = Boolean(r.otId) && conTaller && !r.cobroTaller;
+        }
+        res.status(200).json(resumenRegistrosDiseno(lista, desde, hasta, { conTaller }));
         return;
       }
       if (req.method === "GET") {

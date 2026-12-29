@@ -70,6 +70,9 @@
     <div id="grid-finanzas-rentabilidad" class="grid-stats"></div>
     <p style="font-weight:600; margin:18px 0 8px;">🛍️ Vitrina <span style="font-weight:400; color:var(--gris);">(ventas de mostrario, ya incluidas en Entradas y Ventas)</span></p>
     <div id="grid-finanzas-vitrina" class="grid-stats"></div>
+    <p style="font-weight:600; margin:18px 0 8px;">🎨 Registros diseñadores <span style="font-weight:400; color:var(--gris);">(diseños a la medida, ya incluidos en Entradas, Ventas y Gastos) · <a href="/admin/registros-disenos.html">ver registros</a></span></p>
+    <p id="finanzas-disenos-mensaje" class="mensaje-admin" style="margin:0 0 8px; display:none;"></p>
+    <div id="grid-finanzas-disenos" class="grid-stats"></div>
 
     <div class="grid-graficas fila-ancha" id="contenedor-graficas-finanzas" style="display:none; margin-top:20px;">
       <div class="tarjeta-grafica">
@@ -331,7 +334,7 @@ window.echartsListo = new Promise((resolver) => { window.__echartsCargado = reso
 <script src="/admin/js/admin.js?v=7"></script>
 <script src="/admin/js/layout.js?v=9"></script>
 <script src="/admin/js/graficas.js?v=9"></script>
-<script src="/admin/js/finanzas.js?v=9"></script>
+<script src="/admin/js/finanzas.js?v=10"></script>
 <script>
 async function cargarStats() {
   const grid = document.getElementById("grid-stats");

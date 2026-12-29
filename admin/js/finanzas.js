@@ -268,6 +268,45 @@ function dibujarDesglosesFinanzas(d) {
   );
 }
 
+/**
+ * Sección "Registros diseñadores" de Inicio (solo si la página la tiene),
+ * con el mismo periodo de Finanzas. Si falla, no tumba el resto de Finanzas.
+ */
+async function cargarResumenDisenos(desde, hasta, idSolicitud) {
+  const grid = document.getElementById("grid-finanzas-disenos");
+  if (!grid) return;
+  const mensaje = document.getElementById("finanzas-disenos-mensaje");
+  try {
+    const r = await fetch(`/api/admin/registros-diseno?resumen=1&desde=${desde}&hasta=${hasta}`);
+    const d = await r.json();
+    if (idSolicitud !== solicitudFinanzas) return;
+    if (!r.ok) throw new Error(d.error || "No se pudo calcular");
+    mensaje.textContent = d.conTaller ? "" : "⚠ No se pudo consultar el taller: los cobros de los diseños que ya están allá salen solo con lo registrado aquí, y su saldo no entra en «Por cobrar».";
+    mensaje.className = d.conTaller ? "mensaje-admin" : "mensaje-admin error";
+    mensaje.style.display = d.conTaller ? "none" : "";
+    const n = (x, uno, varios) => `${x} ${x === 1 ? uno : varios}`;
+    const medios = Object.entries(d.cobrado.porMedio)
+      .sort((a, b) => b[1].total - a[1].total)
+      .map(([m, v]) => `${escaparHtml(etiquetaMedioPago(m))} ${formatearPrecioAdmin(v.total)}`)
+      .join(" · ");
+    const disenadores = d.pagadoDisenadores.porDisenador.map((x) => `${escaparHtml(x.nombre)} ${formatearPrecioAdmin(x.monto)}`).join(" · ");
+    const p = d.pendientes;
+    tarjetasFinanzas(grid, [
+      { icono: "🎨", valor: String(d.registrados.n), etiqueta: "Diseños registrados", detalle: d.registrados.n ? `Valor al cliente ${formatearPrecioAdmin(d.registrados.valorCliente)} · a diseñadores ${formatearPrecioAdmin(d.registrados.valorDisenadores)}` : "Ninguno en el período" },
+      { icono: "💵", valor: formatearPrecioAdmin(d.cobrado.total), etiqueta: "Cobrado a clientes", detalle: d.cobrado.n ? `${n(d.cobrado.n, "pago", "pagos")} · ${medios}` : "Sin pagos de clientes en el período" },
+      { icono: "✏️", valor: formatearPrecioAdmin(d.pagadoDisenadores.total), etiqueta: "Pagado a diseñadores", detalle: d.pagadoDisenadores.n ? disenadores : "Sin pagos a diseñadores en el período" },
+      { icono: "📈", valor: formatearDinero(d.ganancia.total), etiqueta: "Ganancia estimada", color: colorSigno(d.ganancia.total), detalle: d.registrados.n ? `De los diseños registrados: precio al cliente − cera − diseñador${d.ganancia.sinCera ? ` (${n(d.ganancia.sinCera, "aún sin enviar, sin cera", "aún sin enviar, sin cera")})` : ""}` : "Ninguno en el período" },
+      { icono: "⏳", valor: formatearPrecioAdmin(p.porCobrarClientes), etiqueta: "Por cobrar a clientes (hoy)", color: p.porCobrarClientes > 0 ? "#b00020" : "", detalle: `Debe a diseñadores ${formatearPrecioAdmin(p.saldoDisenadores)} · ${n(p.enDiseno, "en diseño", "en diseño")} · ${n(p.entregadosPorEnviar, "entregado por enviar", "entregados por enviar")}` },
+    ]);
+  } catch (err) {
+    if (idSolicitud !== solicitudFinanzas) return;
+    grid.innerHTML = "";
+    mensaje.style.display = "";
+    mensaje.textContent = `No se pudo calcular el resumen de diseños: ${err.message}`;
+    mensaje.className = "mensaje-admin error";
+  }
+}
+
 async function cargarFinanzas(desde, hasta) {
   const mensaje = document.getElementById("finanzas-mensaje");
   const idSolicitud = ++solicitudFinanzas;
@@ -288,6 +327,7 @@ async function cargarFinanzas(desde, hasta) {
     mensaje.textContent = "";
     renderAvisosFinanzas(datos);
     renderTarjetasFinanzas(datos);
+    cargarResumenDisenos(desde, hasta, idSolicitud);
     document.getElementById("contenedor-graficas-finanzas").style.display = "";
     echartsListo.then(() => {
       dibujarGraficasFinanzas(datos);
