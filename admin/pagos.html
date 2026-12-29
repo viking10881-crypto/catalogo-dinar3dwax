@@ -61,6 +61,31 @@
       <p id="mensaje-formulario" class="mensaje-admin"></p>
     </form>
 
+    <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:12px;">
+      <div>
+        <label for="filtro-busqueda" style="display:block; font-size:0.78rem; color:var(--gris);">Buscar</label>
+        <input type="text" id="filtro-busqueda" placeholder="Ej: diseño, nombre..." style="min-width:200px;">
+      </div>
+      <div>
+        <label for="filtro-periodo" style="display:block; font-size:0.78rem; color:var(--gris);">Ver por</label>
+        <select id="filtro-periodo"></select>
+      </div>
+      <div id="control-periodo" style="display:flex; gap:6px; align-items:flex-end;"></div>
+      <div>
+        <label for="filtro-colaborador" style="display:block; font-size:0.78rem; color:var(--gris);">Colaborador</label>
+        <select id="filtro-colaborador"><option value="">Todos</option></select>
+      </div>
+      <div>
+        <label for="filtro-medio" style="display:block; font-size:0.78rem; color:var(--gris);">Método de pago</label>
+        <select id="filtro-medio"><option value="">Todos</option></select>
+      </div>
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; padding-bottom:8px;">
+        <input type="checkbox" id="filtro-por-verificar" style="width:auto;"> Solo pagos sin fecha
+      </label>
+      <button type="button" id="btn-limpiar-filtros" class="btn btn-borde" style="padding:6px 12px; font-size:0.8rem;">Limpiar filtros</button>
+    </div>
+    <div id="resumen-filtro" style="margin:0 0 12px; padding:10px 14px; background:#faf6ec; border:1px solid #e8dcc0; border-radius:8px; font-size:0.88rem;"></div>
+
     <div style="overflow-x:auto;">
       <table class="tabla-admin">
         <thead>
@@ -74,6 +99,13 @@
           </tr>
         </thead>
         <tbody id="cuerpo-tabla-pagos"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3" style="text-align:right; font-weight:600;">Total de lo mostrado</td>
+            <td id="total-pagos" style="font-weight:600;"></td>
+            <td colspan="2"></td>
+          </tr>
+        </tfoot>
       </table>
     </div>
     <p id="mensaje-tabla" class="mensaje-admin"></p>
@@ -82,9 +114,17 @@
 
 <script src="/admin/js/admin.js?v=7"></script>
 <script src="/admin/js/layout.js?v=9"></script>
+<script src="/admin/js/filtro-periodo.js?v=2"></script>
 <script>
 let todosLosPagos = [];
 let todosLosTrabajadores = [];
+document.getElementById("filtro-periodo").innerHTML = OPCIONES_VER_POR_HTML;
+const periodo = crearFiltroPeriodo({
+  select: document.getElementById("filtro-periodo"),
+  contenedor: document.getElementById("control-periodo"),
+  alCambiar: () => renderizarTabla(),
+  fechas: () => todosLosPagos.map((x) => (x.fecha ? String(x.fecha).slice(0, 10) : null)),
+});
 
 function formatearFechaCorta(iso) {
   // La API devuelve la columna DATE como timestamp completo (p. ej.
@@ -136,13 +176,63 @@ function filaPagoHTML(p) {
   `;
 }
 
+function pagosFiltrados() {
+  const busqueda = textoBuscable(document.getElementById("filtro-busqueda").value.trim());
+  const colaborador = document.getElementById("filtro-colaborador").value;
+  const metodo = document.getElementById("filtro-medio").value;
+  const sinFecha = document.getElementById("filtro-por-verificar").checked;
+  return todosLosPagos.filter((p) => {
+    if (busqueda && !textoBuscable(`${p.concepto} ${p.trabajadorNombre} ${p.notas}`).includes(busqueda)) return false;
+    if (sinFecha ? p.fecha : !periodo.incluye(p.fecha)) return false;
+    if (colaborador && String(p.trabajadorId) !== colaborador) return false;
+    if (metodo && p.metodoPago !== metodo) return false;
+    return true;
+  });
+}
+
 function renderizarTabla() {
   const cuerpo = document.getElementById("cuerpo-tabla-pagos");
-  if (todosLosPagos.length === 0) {
-    cuerpo.innerHTML = `<tr><td colspan="6" class="tabla-vacia">Todavía no hay pagos registrados.</td></tr>`;
-    return;
-  }
-  cuerpo.innerHTML = todosLosPagos.map(filaPagoHTML).join("");
+  const lista = pagosFiltrados();
+  const total = lista.reduce((s, p) => s + p.monto, 0);
+  document.getElementById("total-pagos").textContent = formatearPrecioAdmin(total);
+  renderizarResumen(lista, total);
+  cuerpo.innerHTML = lista.length
+    ? lista.map(filaPagoHTML).join("")
+    : `<tr><td colspan="6" class="tabla-vacia">${todosLosPagos.length ? "Ningún pago coincide con los filtros." : "Todavía no hay pagos registrados."}</td></tr>`;
+}
+
+/** Qué se está viendo: periodo + filtros, cantidad, total y total por método de pago. */
+function renderizarResumen(lista, total) {
+  const valor = (id) => document.getElementById(id).value;
+  const busqueda = valor("filtro-busqueda").trim();
+  const sinFecha = document.getElementById("filtro-por-verificar").checked;
+  const colaborador = todosLosTrabajadores.find((t) => String(t.id) === valor("filtro-colaborador"));
+  const filtros = [colaborador ? colaborador.nombre : "", valor("filtro-medio"), busqueda ? `"${busqueda}"` : ""].filter(Boolean);
+  // Un pago sin fecha no cuenta en Finanzas hasta que se le ponga (se avisa).
+  const sinFechaMostrados = lista.filter((p) => !p.fecha);
+  const nota = !sinFecha && sinFechaMostrados.length
+    ? ` <span style="color:var(--gris);">(incluye ${sinFechaMostrados.length} ${sinFechaMostrados.length === 1 ? "pago sin fecha" : "pagos sin fecha"} por ${formatearPrecioAdmin(sinFechaMostrados.reduce((s, p) => s + p.monto, 0))}, que no ${sinFechaMostrados.length === 1 ? "cuenta" : "cuentan"} en Finanzas hasta ponerle fecha)</span>`
+    : "";
+  document.getElementById("resumen-filtro").innerHTML = `
+    <strong>${sinFecha ? "Pagos sin fecha" : escaparHtml(periodo.nombre())}</strong>${filtros.length ? ` · ${escaparHtml(filtros.join(" · "))}` : ""}
+    — ${lista.length} ${lista.length === 1 ? "pago" : "pagos"} · <strong>${formatearPrecioAdmin(total)}</strong>${nota}
+    ${lista.length && !valor("filtro-medio") ? `<div style="margin-top:4px; color:var(--gris);">${desgloseMedioPagoHTML(lista, { campo: "metodoPago", etiqueta: (m) => (m === "sin_dato" ? "Sin dato" : m) })}</div>` : ""}`;
+}
+
+/** Colaboradores que tienen pagos (incluidos los ocultos) y métodos usados. */
+function actualizarOpcionesFiltros() {
+  const sel = document.getElementById("filtro-colaborador");
+  const anterior = sel.value;
+  const conPagos = new Set(todosLosPagos.map((p) => p.trabajadorId));
+  const lista = todosLosTrabajadores.filter((t) => conPagos.has(t.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  sel.innerHTML = '<option value="">Todos</option>' + lista.map((t) => `<option value="${t.id}">${escaparHtml(t.nombre)}${t.activo ? "" : " (oculto)"}</option>`).join("");
+  sel.value = lista.some((t) => String(t.id) === anterior) ? anterior : "";
+
+  const selMetodo = document.getElementById("filtro-medio");
+  const anteriorMetodo = selMetodo.value;
+  const metodos = [...new Set(["Transferencia", "Efectivo", "Otro", ...todosLosPagos.map((p) => p.metodoPago).filter(Boolean)])];
+  selMetodo.innerHTML = '<option value="">Todos</option>' + metodos.map((m) => `<option value="${escaparHtml(m)}">${escaparHtml(m)}</option>`).join("");
+  selMetodo.value = metodos.includes(anteriorMetodo) ? anteriorMetodo : "";
 }
 
 function renderizarSelectTrabajadores() {
@@ -172,6 +262,8 @@ async function cargarTodo() {
     }
     todosLosPagos = await rPagos.json();
     todosLosTrabajadores = await rTrabajadores.json();
+    actualizarOpcionesFiltros();
+    periodo.redibujar();
     renderizarTabla();
     renderizarSelectTrabajadores();
   } catch (err) {
@@ -250,6 +342,17 @@ document.getElementById("cuerpo-tabla-pagos").addEventListener("click", async (e
 document.getElementById("cuerpo-tabla-pagos").addEventListener("change", (e) => {
   const input = e.target.closest("input.poner-fecha-pago");
   if (input) guardarFechaPago(input, cargarTodo);
+});
+
+for (const id of ["filtro-colaborador", "filtro-medio", "filtro-por-verificar"]) {
+  document.getElementById(id).addEventListener("change", renderizarTabla);
+}
+document.getElementById("filtro-busqueda").addEventListener("input", renderizarTabla);
+document.getElementById("btn-limpiar-filtros").addEventListener("click", () => {
+  for (const id of ["filtro-busqueda", "filtro-colaborador", "filtro-medio"]) document.getElementById(id).value = "";
+  document.getElementById("filtro-por-verificar").checked = false;
+  periodo.limpiar();
+  renderizarTabla();
 });
 
 renderAdminSidebar("pagos");

@@ -78,6 +78,35 @@
       <p id="mensaje-formulario" class="mensaje-admin"></p>
     </form>
 
+    <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:12px;">
+      <div>
+        <label for="filtro-busqueda" style="display:block; font-size:0.78rem; color:var(--gris);">Buscar</label>
+        <input type="text" id="filtro-busqueda" placeholder="Ej: cera, proveedor..." style="min-width:200px;">
+      </div>
+      <div>
+        <label for="filtro-periodo" style="display:block; font-size:0.78rem; color:var(--gris);">Ver por</label>
+        <select id="filtro-periodo"></select>
+      </div>
+      <div id="control-periodo" style="display:flex; gap:6px; align-items:flex-end;"></div>
+      <div>
+        <label for="filtro-tipo" style="display:block; font-size:0.78rem; color:var(--gris);">Tipo</label>
+        <select id="filtro-tipo">
+          <option value="">Todos</option>
+          <option value="cera">Solo cera</option>
+          <option value="otros">Sin la cera</option>
+        </select>
+      </div>
+      <div>
+        <label for="filtro-medio" style="display:block; font-size:0.78rem; color:var(--gris);">Medio de pago</label>
+        <select id="filtro-medio"><option value="">Todos</option></select>
+      </div>
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; padding-bottom:8px;">
+        <input type="checkbox" id="filtro-por-verificar" style="width:auto;"> Medio de pago por verificar
+      </label>
+      <button type="button" id="btn-limpiar-filtros" class="btn btn-borde" style="padding:6px 12px; font-size:0.8rem;">Limpiar filtros</button>
+    </div>
+    <div id="resumen-filtro" style="margin:0 0 12px; padding:10px 14px; background:#faf6ec; border:1px solid #e8dcc0; border-radius:8px; font-size:0.88rem;"></div>
+
     <div style="overflow-x:auto;">
       <table class="tabla-admin">
         <thead>
@@ -92,6 +121,13 @@
           </tr>
         </thead>
         <tbody id="cuerpo-tabla-materiales"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3" style="text-align:right; font-weight:600;">Total de lo mostrado</td>
+            <td id="total-materiales" style="font-weight:600;"></td>
+            <td colspan="3"></td>
+          </tr>
+        </tfoot>
       </table>
     </div>
     <p id="mensaje-tabla" class="mensaje-admin"></p>
@@ -100,8 +136,16 @@
 
 <script src="/admin/js/admin.js?v=7"></script>
 <script src="/admin/js/layout.js?v=9"></script>
+<script src="/admin/js/filtro-periodo.js?v=2"></script>
 <script>
 let todosLosMateriales = [];
+document.getElementById("filtro-periodo").innerHTML = OPCIONES_VER_POR_HTML;
+const periodo = crearFiltroPeriodo({
+  select: document.getElementById("filtro-periodo"),
+  contenedor: document.getElementById("control-periodo"),
+  alCambiar: () => renderizarTabla(),
+  fechas: () => todosLosMateriales.map((x) => (x.fecha ? String(x.fecha).slice(0, 10) : null)),
+});
 
 function formatearFechaCorta(iso) {
   // La API devuelve la columna DATE como timestamp completo (p. ej.
@@ -129,13 +173,50 @@ function filaMaterialHTML(m) {
   `;
 }
 
+function materialesFiltrados() {
+  const busqueda = textoBuscable(document.getElementById("filtro-busqueda").value.trim());
+  const tipo = document.getElementById("filtro-tipo").value;
+  const medio = document.getElementById("filtro-medio").value;
+  const porVerificar = document.getElementById("filtro-por-verificar").checked;
+  return todosLosMateriales.filter((m) => {
+    if (busqueda && !textoBuscable(`${m.nombre} ${m.proveedor} ${m.notas}`).includes(busqueda)) return false;
+    if (!periodo.incluye(m.fecha)) return false;
+    if (tipo === "cera" && !m.esCera) return false;
+    if (tipo === "otros" && m.esCera) return false;
+    if (medio && m.medioPago !== medio) return false;
+    if (porVerificar && m.medioPago !== "sin_dato") return false;
+    return true;
+  });
+}
+
 function renderizarTabla() {
   const cuerpo = document.getElementById("cuerpo-tabla-materiales");
-  if (todosLosMateriales.length === 0) {
-    cuerpo.innerHTML = `<tr><td colspan="7" class="tabla-vacia">Todavía no hay materiales registrados.</td></tr>`;
-    return;
-  }
-  cuerpo.innerHTML = todosLosMateriales.map(filaMaterialHTML).join("");
+  const lista = materialesFiltrados();
+  const total = lista.reduce((s, m) => s + m.costoTotal, 0);
+  document.getElementById("total-materiales").textContent = formatearPrecioAdmin(total);
+  renderizarResumen(lista, total);
+  cuerpo.innerHTML = lista.length
+    ? lista.map(filaMaterialHTML).join("")
+    : `<tr><td colspan="7" class="tabla-vacia">${todosLosMateriales.length ? "Ningún material coincide con los filtros." : "Todavía no hay materiales registrados."}</td></tr>`;
+}
+
+/** Qué se está viendo: periodo + filtros, cantidad, total y total por medio de pago. */
+function renderizarResumen(lista, total) {
+  const valor = (id) => document.getElementById(id).value;
+  const busqueda = valor("filtro-busqueda").trim();
+  const filtros = [
+    { cera: "Solo cera", otros: "Sin la cera" }[valor("filtro-tipo")] || "",
+    valor("filtro-medio") ? etiquetaMedioPago(valor("filtro-medio")) : "",
+    document.getElementById("filtro-por-verificar").checked ? "Medio por verificar" : "",
+    busqueda ? `"${busqueda}"` : "",
+  ].filter(Boolean);
+  // La compra de cera no es costo hasta que se imprime (ver Finanzas): se dice cuánto de lo mostrado es cera.
+  const cera = lista.filter((m) => m.esCera).reduce((s, m) => s + m.costoTotal, 0);
+  const nota = cera && cera < total ? ` <span style="color:var(--gris);">(incluye ${formatearPrecioAdmin(cera)} de cera)</span>` : "";
+  document.getElementById("resumen-filtro").innerHTML = `
+    <strong>${escaparHtml(periodo.nombre())}</strong>${filtros.length ? ` · ${escaparHtml(filtros.join(" · "))}` : ""}
+    — ${lista.length} ${lista.length === 1 ? "registro" : "registros"} · <strong>${formatearPrecioAdmin(total)}</strong>${nota}
+    ${lista.length && !valor("filtro-medio") ? `<div style="margin-top:4px; color:var(--gris);">${desgloseMedioPagoHTML(lista, { monto: (m) => m.costoTotal })}</div>` : ""}`;
 }
 
 async function cargarTabla() {
@@ -147,6 +228,7 @@ async function cargarTabla() {
       return;
     }
     todosLosMateriales = await r.json();
+    periodo.redibujar();
     renderizarTabla();
   } catch (err) {
     mensaje.textContent = "No se pudo cargar el registro de materiales.";
@@ -238,6 +320,17 @@ document.getElementById("cuerpo-tabla-materiales").addEventListener("click", asy
 });
 
 document.getElementById("material-medio").innerHTML = opcionesMedioPagoHTML();
+document.getElementById("filtro-medio").innerHTML += opcionesMedioPagoHTML();
+for (const id of ["filtro-tipo", "filtro-medio", "filtro-por-verificar"]) {
+  document.getElementById(id).addEventListener("change", renderizarTabla);
+}
+document.getElementById("filtro-busqueda").addEventListener("input", renderizarTabla);
+document.getElementById("btn-limpiar-filtros").addEventListener("click", () => {
+  for (const id of ["filtro-busqueda", "filtro-tipo", "filtro-medio"]) document.getElementById(id).value = "";
+  document.getElementById("filtro-por-verificar").checked = false;
+  periodo.limpiar();
+  renderizarTabla();
+});
 renderAdminSidebar("materiales");
 cargarTabla();
 </script>

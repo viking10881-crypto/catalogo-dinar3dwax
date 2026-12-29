@@ -13,7 +13,7 @@
  *     fechas: () => lista.map((x) => x.fecha),                  // para armar la lista de años
  *   });
  *   periodo.rango()    -> [desde, hasta] (inclusive) o null = todas las fechas
- *   periodo.incluye(f) -> true si la fecha f cae en el periodo (sin fecha = solo si no hay periodo)
+ *   periodo.incluye(f) -> true si la fecha f (AAAA-MM-DD, con o sin hora) cae en el periodo (sin fecha = solo si no hay periodo)
  *   periodo.nombre()   -> "Martes, 15 de diciembre de 2026", "Semana del 14 al 20 de diciembre de 2026"...
  *   periodo.limpiar()  -> vuelve a "Todas las fechas"
  *   periodo.redibujar()-> vuelve a dibujar el control (p. ej. cuando cambian los datos y hay años nuevos)
@@ -65,7 +65,9 @@ function crearFiltroPeriodo({ select, contenedor, alCambiar, fechas = () => [] }
   function incluye(fecha) {
     const r = rango();
     if (!r) return true;
-    return Boolean(fecha) && fecha >= r[0] && fecha <= r[1];
+    if (!fecha) return false;
+    const dia = String(fecha).slice(0, 10); // algunas APIs mandan la fecha con hora ("2026-12-05T00:00:00.000Z")
+    return dia >= r[0] && dia <= r[1];
   }
 
   function nombre() {
@@ -177,17 +179,23 @@ const OPCIONES_VER_POR_HTML = `
   <option value="anio">Año</option>
   <option value="rango">Rango de fechas</option>`;
 
-/** "Transferencia: 2 · $160.000 | Efectivo: 1 · $50.000" de una lista con medioPago y monto. */
-function desgloseMedioPagoHTML(lista) {
+/**
+ * "Transferencia: 2 · $160.000 | Efectivo: 1 · $50.000" de una lista.
+ * Por defecto agrupa por medioPago y suma monto; campo/monto/etiqueta
+ * cambian eso (Pagos usa metodoPago, Materiales suma costoTotal).
+ */
+function desgloseMedioPagoHTML(lista, { campo = "medioPago", monto = (x) => x.monto, etiqueta = null } = {}) {
+  const nombre = etiqueta || ((m) => (m === "sin_dato" ? "Por verificar" : etiquetaMedioPago(m)));
   const porMedio = {};
   for (const x of lista) {
-    porMedio[x.medioPago] ??= { n: 0, total: 0 };
-    porMedio[x.medioPago].n += 1;
-    porMedio[x.medioPago].total += x.monto;
+    const clave = x[campo] || "sin_dato";
+    porMedio[clave] ??= { n: 0, total: 0 };
+    porMedio[clave].n += 1;
+    porMedio[clave].total += monto(x);
   }
   return Object.entries(porMedio)
     .sort((x, y) => y[1].total - x[1].total)
-    .map(([m, d]) => `${escaparHtml(m === "sin_dato" ? "Por verificar" : etiquetaMedioPago(m))}: ${d.n} · <strong>${formatearPrecioAdmin(d.total)}</strong>`)
+    .map(([m, d]) => `${escaparHtml(nombre(m))}: ${d.n} · <strong>${formatearPrecioAdmin(d.total)}</strong>`)
     .join(" &nbsp;|&nbsp; ");
 }
 
