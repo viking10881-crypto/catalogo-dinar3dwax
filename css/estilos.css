@@ -3425,3 +3425,35 @@ tr.fila-solicitud:hover td { background: var(--superficie); }
   font-weight: 700;
   vertical-align: middle;
 }
+
+/* Avisos de entrega al cliente (admin/js/layout.js → avisoEntregasHTML) */
+.contador-sidebar.contador-sidebar-aviso { background: #c98a12; }
+.aviso-entregas {
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border: 1px solid #ecd48f;
+  border-left: 5px solid #c98a12;
+  border-radius: 10px;
+  background: #fffaf0;
+}
+.aviso-entregas.aviso-entregas-urgente { border-color: #efb4b4; border-left-color: #d03b3b; background: #fff6f5; }
+.aviso-entregas-titulo { margin: 0 0 8px; font-weight: 700; }
+.aviso-entregas-titulo a { font-weight: 400; font-size: 0.85rem; margin-left: 8px; }
+.aviso-entregas ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.aviso-entregas li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 0.9rem; }
+.aviso-entregas .entrega-cuando {
+  min-width: 128px; padding: 2px 8px; border-radius: 999px;
+  font-size: 0.78rem; font-weight: 700; text-align: center; color: #fff;
+}
+.aviso-entregas .entrega-vencida .entrega-cuando { background: #d03b3b; }
+.aviso-entregas .entrega-hoy .entrega-cuando { background: #e0701a; }
+.aviso-entregas .entrega-proxima .entrega-cuando { background: #c98a12; }
+.aviso-entregas .entrega-fecha { color: var(--gris); font-size: 0.82rem; min-width: 92px; }
+.aviso-entregas .entrega-donde { color: var(--gris); font-size: 0.82rem; }
+.aviso-entregas-pie { margin: 8px 0 0; font-size: 0.75rem; color: var(--gris); }
+/* Celda "Entrega al cliente" de la tabla de registros */
+.celda-entrega { display: inline-block; padding: 1px 7px; border-radius: 6px; font-weight: 600; }
+.celda-entrega.entrega-vencida { background: #fde3e3; color: #b42323; }
+.celda-entrega.entrega-hoy { background: #ffe8d4; color: #b4530c; }
+.celda-entrega.entrega-proxima { background: #fff1cc; color: #8a5d00; }
+.celda-entrega-nota { font-size: 0.72rem; color: var(--gris); }

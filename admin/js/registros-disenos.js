@@ -11,6 +11,8 @@ const ETIQUETA_TIPO_PAGO = { abono: "Abono", pago_total: "Pago total" };
 const ETIQUETA_TIPO_PAGO_CLIENTE = { adelanto: "Adelanto", abono: "Abono", pago_completo: "Pago total" };
 const ETIQUETA_MEDIO = { efectivo: "Efectivo", transferencia: "Transferencia", consignacion: "Consignación", tarjeta: "Tarjeta", sin_dato: "Sin dato" };
 let errorTaller = null;
+// id de registro → días que faltan para la entrega (solo los que tienen aviso).
+let diasEntrega = new Map();
 
 let registros = [];
 let colaboradores = [];
@@ -53,6 +55,8 @@ async function cargarTodo() {
     ]);
     registros = lista.registros;
     errorTaller = lista.errorTaller;
+    diasEntrega = new Map(lista.entregas.map((e) => [e.id, e.dias]));
+    document.getElementById("aviso-entregas").innerHTML = avisoEntregasHTML({ entregas: lista.entregas, conTaller: !errorTaller });
     colaboradores = trabajadores;
     mensaje.textContent = errorTaller
       ? `⚠ No se pudo consultar el taller (${errorTaller}): los pagos del cliente de los diseños que ya están allá no se muestran ahora.`
@@ -162,7 +166,7 @@ function filaRegistroHTML(r) {
     <tr class="fila-registro ${abierto ? "abierta" : ""}" data-id="${r.id}" title="Clic para ${abierto ? "ocultar" : "ver"} los pagos">
       <td><span class="flecha-registro">▸</span></td>
       <td>${fechaCorta(r.fecha)}</td>
-      <td>${r.fechaEntrega ? fechaCorta(r.fechaEntrega) : '<span style="color:var(--gris);">—</span>'}</td>
+      <td>${celdaEntrega(r)}</td>
       <td>${escaparHtml(r.cliente)}</td>
       <td>${r.trabajadorNombre ? escaparHtml(r.trabajadorNombre) : '<span style="color:var(--gris);">Sin asignar</span>'}</td>
       <td><strong>${escaparHtml(r.diseno)}</strong></td>
@@ -175,6 +179,17 @@ function filaRegistroHTML(r) {
     </tr>
     ${abierto ? `<tr class="detalle-registro" data-id="${r.id}"><td colspan="12">${detalleRegistroHTML(r)}</td></tr>` : ""}
   `;
+}
+
+function celdaEntrega(r) {
+  const fecha = r.fechaEntregaVigente;
+  if (!fecha) return '<span style="color:var(--gris);">—</span>';
+  if (r.cobroTaller && r.cobroTaller.estado === "entregado") {
+    return `${fechaCorta(fecha)}<div class="celda-entrega-nota">✔ Entregado</div>`;
+  }
+  if (!diasEntrega.has(r.id)) return fechaCorta(fecha);
+  const dias = diasEntrega.get(r.id);
+  return `<span class="celda-entrega ${claseDiasEntrega(dias)}">${fechaCorta(fecha)}</span><div class="celda-entrega-nota">${textoDiasEntrega(dias)}</div>`;
 }
 
 function celdaCobroCliente(r) {

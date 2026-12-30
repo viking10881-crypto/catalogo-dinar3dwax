@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Panel · Dinar 3D Wax</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="/css/estilos.css?v=5">
+<link rel="stylesheet" href="/css/estilos.css?v=6">
 <link rel="icon" href="/favicon.png" type="image/png">
 </head>
 <body>
@@ -26,6 +26,7 @@
   <main class="admin-main">
     <h1 class="titulo-seccion" style="margin-top:0;">Inicio</h1>
     <p style="color:var(--gris); margin-top:-8px;">Resumen del catálogo de Dinar 3D Wax.</p>
+    <div id="aviso-entregas"></div>
 
     <!-- Flujo de caja y rentabilidad: calculados en el servidor
          (/api/admin/finanzas, lib/finanzas.js) juntando taller, Materiales,
@@ -332,7 +333,7 @@ window.echartsListo = new Promise((resolver) => { window.__echartsCargado = reso
 </script>
 <script async src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js" onload="__echartsCargado()" onerror="__echartsCargado()"></script>
 <script src="/admin/js/admin.js?v=7"></script>
-<script src="/admin/js/layout.js?v=9"></script>
+<script src="/admin/js/layout.js?v=10"></script>
 <script src="/admin/js/graficas.js?v=9"></script>
 <script src="/admin/js/finanzas.js?v=10"></script>
 <script>
@@ -492,6 +493,7 @@ const gastosListos = Promise.all([
   .catch(() => ({ materiales: [], pagos: [], gastos: [], ok: false }));
 
 renderAdminSidebar("inicio");
+renderAvisoEntregas("aviso-entregas");
 cargarStats();
 cargarStatsTaller();
 iniciarFinanzas();

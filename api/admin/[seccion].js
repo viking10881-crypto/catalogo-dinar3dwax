@@ -41,6 +41,8 @@ import {
   eliminarPagoClienteLocal,
   listarRegistrosDiseno,
   resumenRegistrosDiseno,
+  entregasPendientes,
+  fechaEntregaVigente,
   obtenerRegistroDiseno,
   crearRegistroDiseno,
   actualizarRegistroDiseno,
@@ -1338,6 +1340,24 @@ async function manejarRegistrosDiseno(req, res) {
         }
         return;
       }
+      if (req.method === "GET" && req.query.entregas) {
+        // Avisos de entrega al cliente (menú lateral, Inicio y esta sección).
+        const lista = await listarRegistrosDiseno();
+        let cobros = {};
+        let conTaller = true;
+        try {
+          cobros = await obtenerCobrosTaller(lista.filter((r) => r.otId).map((r) => r.id));
+        } catch {
+          // Sin el taller no se sabe si ya se entregó: se avisa igual.
+          conTaller = false;
+        }
+        for (const r of lista) {
+          r.cobroTaller = r.otId ? cobros[`DIS-${r.id}`] || null : null;
+          r.otBorradaEnTaller = Boolean(r.otId) && conTaller && !r.cobroTaller;
+        }
+        res.status(200).json({ hoy: hoyBogota(), conTaller, entregas: entregasPendientes(lista, hoyBogota()) });
+        return;
+      }
       if (req.method === "GET" && req.query.resumen) {
         // Resumen para Inicio, con el mismo periodo de Finanzas.
         const { desde, hasta } = req.query;
@@ -1377,8 +1397,9 @@ async function manejarRegistrosDiseno(req, res) {
           r.cobroTaller = r.otId ? cobros[`DIS-${r.id}`] || null : null;
           // El taller respondió y ese OT no está: lo borraron allá.
           r.otBorradaEnTaller = Boolean(r.otId) && !errorTaller && !r.cobroTaller;
+          r.fechaEntregaVigente = fechaEntregaVigente(r);
         }
-        res.status(200).json({ registros: lista, errorTaller });
+        res.status(200).json({ registros: lista, errorTaller, hoy: hoyBogota(), entregas: entregasPendientes(lista, hoyBogota()) });
         return;
       }
       if (req.method === "POST") {

@@ -33,6 +33,7 @@ function renderAdminSidebar(seccionActiva) {
   ).join("");
 
   marcarSolicitudesNuevas(nav);
+  marcarEntregasPendientes(nav);
 
   nav.querySelectorAll("[data-acceso-dinamico]").forEach((enlace) => {
     enlace.addEventListener("click", async (e) => {
@@ -75,4 +76,87 @@ async function marcarSolicitudesNuevas(nav) {
   } catch (err) {
     // No es crítico: el menú funciona igual sin el contador.
   }
+}
+
+/* ===== Avisos de entrega al cliente (Registros diseñadores) ===== */
+
+let _entregasPromesa = null;
+
+/**
+ * Registros con entrega al cliente vencida, de hoy o de los próximos días
+ * (ver entregasPendientes en lib/registrosDiseno.js). Una sola petición por
+ * página aunque la usen el menú y la página. null si falla.
+ */
+function obtenerEntregasPendientes() {
+  if (!_entregasPromesa) {
+    _entregasPromesa = fetch("/api/admin/registros-diseno?entregas=1")
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+  }
+  return _entregasPromesa;
+}
+
+/** Contador junto a "Registros diseñadores": rojo si hay vencidas o de hoy. */
+async function marcarEntregasPendientes(nav) {
+  const enlace = nav.querySelector('a[href="/admin/registros-disenos.html"]');
+  if (!enlace) return;
+  const datos = await obtenerEntregasPendientes();
+  if (!datos || !datos.entregas.length) return;
+  const urgentes = datos.entregas.filter((e) => e.dias <= 0).length;
+  enlace.insertAdjacentHTML(
+    "beforeend",
+    ` <span class="contador-sidebar${urgentes ? "" : " contador-sidebar-aviso"}" title="Entregas al cliente vencidas, de hoy o próximas">${datos.entregas.length}</span>`
+  );
+}
+
+function textoDiasEntrega(dias) {
+  if (dias < -1) return `Vencida hace ${-dias} días`;
+  if (dias === -1) return "Vencida ayer";
+  if (dias === 0) return "Hoy";
+  if (dias === 1) return "Mañana";
+  return `En ${dias} días`;
+}
+
+function claseDiasEntrega(dias) {
+  return dias < 0 ? "entrega-vencida" : dias === 0 ? "entrega-hoy" : "entrega-proxima";
+}
+
+/** Recuadro de avisos; vacío si no hay entregas pendientes cerca. */
+function avisoEntregasHTML(datos) {
+  if (!datos || !datos.entregas.length) return "";
+  const fecha = (f) => new Date(f + "T00:00:00").toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
+  const filas = datos.entregas
+    .map((e) => {
+      const donde = e.otId
+        ? `OT-${String(e.otId).padStart(4, "0")}${e.estadoOt === "empacado" ? " · empacado" : ""}`
+        : "aún no se envía al taller";
+      return `<li class="${claseDiasEntrega(e.dias)}">
+        <span class="entrega-cuando">${textoDiasEntrega(e.dias)}</span>
+        <span class="entrega-fecha">${fecha(e.fechaEntrega)}</span>
+        <span><strong>${escaparHtml(e.cliente)}</strong> · ${escaparHtml(e.diseno)} <span class="entrega-donde">(${donde})</span></span>
+      </li>`;
+    })
+    .join("");
+  const vencidas = datos.entregas.filter((e) => e.dias < 0).length;
+  const deHoy = datos.entregas.filter((e) => e.dias === 0).length;
+  const partes = [];
+  if (vencidas) partes.push(`${vencidas} vencida${vencidas === 1 ? "" : "s"}`);
+  if (deHoy) partes.push(`${deHoy} para hoy`);
+  const proximas = datos.entregas.length - vencidas - deHoy;
+  if (proximas) partes.push(`${proximas} próxima${proximas === 1 ? "" : "s"}`);
+  return `<div class="aviso-entregas${vencidas || deHoy ? " aviso-entregas-urgente" : ""}">
+    <p class="aviso-entregas-titulo">⏰ Entregas al cliente: ${partes.join(", ")}
+      <a href="/admin/registros-disenos.html">ver registros</a></p>
+    <ul>${filas}</ul>
+    <p class="aviso-entregas-pie">Deja de avisar cuando el OT se marca <strong>Entregado</strong> en el tablero del taller.${
+      datos.conTaller ? "" : " ⚠ El taller no respondió: puede haber alguna que ya se entregó."
+    }</p>
+  </div>`;
+}
+
+/** Pinta el recuadro en el elemento con ese id (Inicio). */
+async function renderAvisoEntregas(idContenedor) {
+  const contenedor = document.getElementById(idContenedor);
+  if (!contenedor) return;
+  contenedor.innerHTML = avisoEntregasHTML(await obtenerEntregasPendientes());
 }
