@@ -34,6 +34,9 @@
     </div>
 
     <form id="form-pago-perfil" class="formulario-datos oculto" style="max-width:480px; margin-bottom:24px;">
+      <input type="hidden" id="pago-id">
+      <h3 id="titulo-form-pago" style="margin:0 0 12px;">Registrar pago</h3>
+      <p id="aviso-pago-registro" class="mensaje-admin" style="margin:-6px 0 10px; display:none;"></p>
       <label for="pago-concepto">Concepto</label>
       <input type="text" id="pago-concepto" placeholder="Ej: Diseño anillo AN-15" required>
 
@@ -41,7 +44,7 @@
       <input type="number" id="pago-monto" min="1" step="1" required>
 
       <label for="pago-fecha" style="margin-top:14px;">Fecha</label>
-      <input type="date" id="pago-fecha" required>
+      <input type="date" id="pago-fecha">
 
       <label for="pago-metodo" style="margin-top:14px;">Método de pago</label>
       <select id="pago-metodo">
@@ -155,6 +158,7 @@ function filaPagoHTML(p) {
       <td>${escaparHtml(p.metodoPago)}</td>
       <td>
         <div class="acciones-fila">
+          <button type="button" class="editar" data-id="${p.id}">Editar</button>
           <a href="/admin/comprobante-pago.html?id=${p.id}" target="_blank" rel="noopener">Comprobante</a>
           <button type="button" class="eliminar" data-id="${p.id}">Eliminar</button>
         </div>
@@ -202,6 +206,7 @@ async function cargarPagos() {
     }
     const pagos = await r.json();
     if (!r.ok) throw new Error(pagos.error || "No se pudo cargar");
+    pagosActuales = pagos;
     cuerpo.innerHTML = pagos.length
       ? pagos.map(filaPagoHTML).join("")
       : `<tr><td colspan="5" class="tabla-vacia">Todavía no hay pagos registrados para este colaborador.</td></tr>`;
@@ -211,15 +216,31 @@ async function cargarPagos() {
   }
 }
 
-function mostrarFormularioPago() {
+let pagosActuales = [];
+
+/** Sin pago: formulario vacío para registrar uno; con pago: para editarlo. */
+function mostrarFormularioPago(pago) {
+  const p = pago && pago.id ? pago : null;
   const form = document.getElementById("form-pago-perfil");
   form.classList.remove("oculto");
   document.getElementById("mensaje-formulario-pago").textContent = "";
-  document.getElementById("pago-concepto").value = "";
-  document.getElementById("pago-monto").value = "";
-  document.getElementById("pago-fecha").value = new Date().toISOString().slice(0, 10);
-  document.getElementById("pago-metodo").value = "Transferencia";
-  document.getElementById("pago-notas").value = "";
+  document.getElementById("pago-id").value = p ? p.id : "";
+  document.getElementById("titulo-form-pago").textContent = p ? "Editar pago" : "Registrar pago";
+  document.getElementById("pago-concepto").value = p ? p.concepto : "";
+  document.getElementById("pago-monto").value = p ? p.monto : "";
+  // Al editar, un pago "Sin fecha" puede quedar así (campo vacío).
+  document.getElementById("pago-fecha").value = p ? (p.fecha ? String(p.fecha).slice(0, 10) : "") : new Date().toISOString().slice(0, 10);
+  document.getElementById("pago-fecha").required = !p;
+  const metodo = document.getElementById("pago-metodo");
+  const valorMetodo = p ? p.metodoPago : "Transferencia";
+  if (![...metodo.options].some((o) => o.value === valorMetodo)) metodo.add(new Option(valorMetodo, valorMetodo));
+  metodo.value = valorMetodo;
+  document.getElementById("pago-notas").value = p ? p.notas || "" : "";
+  const aviso = document.getElementById("aviso-pago-registro");
+  aviso.style.display = p && p.registroDisenoId ? "" : "none";
+  aviso.textContent = p && p.registroDisenoId
+    ? "Este pago es de un registro de diseño: el total pagado no puede pasar del valor del diseño."
+    : "";
   form.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -227,13 +248,14 @@ function ocultarFormularioPago() {
   document.getElementById("form-pago-perfil").classList.add("oculto");
 }
 
-document.getElementById("btn-mostrar-form-pago").addEventListener("click", mostrarFormularioPago);
+document.getElementById("btn-mostrar-form-pago").addEventListener("click", () => mostrarFormularioPago(null));
 document.getElementById("btn-cancelar-form-pago").addEventListener("click", ocultarFormularioPago);
 
 document.getElementById("form-pago-perfil").addEventListener("submit", async (e) => {
   e.preventDefault();
   const mensaje = document.getElementById("mensaje-formulario-pago");
 
+  const idPago = document.getElementById("pago-id").value;
   const datos = {
     trabajadorId: Number(idColaborador),
     concepto: document.getElementById("pago-concepto").value.trim(),
@@ -244,8 +266,8 @@ document.getElementById("form-pago-perfil").addEventListener("submit", async (e)
   };
 
   try {
-    const r = await fetch("/api/admin/pagos", {
-      method: "POST",
+    const r = await fetch(idPago ? `/api/admin/pagos?id=${idPago}` : "/api/admin/pagos", {
+      method: idPago ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(datos),
     });
@@ -261,6 +283,12 @@ document.getElementById("form-pago-perfil").addEventListener("submit", async (e)
 });
 
 document.getElementById("cuerpo-tabla-pagos-perfil").addEventListener("click", async (e) => {
+  const botonEditar = e.target.closest("button.editar");
+  if (botonEditar) {
+    const pago = pagosActuales.find((x) => String(x.id) === botonEditar.getAttribute("data-id"));
+    if (pago) mostrarFormularioPago(pago);
+    return;
+  }
   const botonEliminar = e.target.closest("button.eliminar");
   if (!botonEliminar) return;
   const id = botonEliminar.getAttribute("data-id");

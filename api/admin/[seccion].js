@@ -74,6 +74,7 @@ import {
   crearPago,
   eliminarPago,
   actualizarFechaPago,
+  actualizarPago,
 } from "../../lib/pagos.js";
 import {
   listarSolicitudesDiseno,
@@ -844,6 +845,45 @@ async function manejarPagos(req, res) {
     } catch (err) {
       console.error("Error eliminando pago:", err);
       res.status(500).json({ error: "No se pudo eliminar el pago" });
+    }
+    return;
+  }
+
+  // Editar el pago (desde el perfil del colaborador). El colaborador no se
+  // cambia: si quedó a nombre de otro, se elimina y se registra de nuevo.
+  if (req.method === "PUT") {
+    const body = req.body || {};
+    const errores = [];
+    const datos = {
+      concepto: String(body.concepto || "").trim(),
+      monto: Number(body.monto),
+      fecha: String(body.fecha || "").trim() || null,
+      metodoPago: String(body.metodoPago || "Transferencia").trim(),
+      notas: String(body.notas || "").trim(),
+    };
+    if (!datos.concepto) errores.push("El concepto del pago es obligatorio");
+    if (!Number.isFinite(datos.monto) || datos.monto <= 0) errores.push("El monto debe ser un número mayor a 0");
+    if (datos.fecha && !(/^\d{4}-\d{2}-\d{2}$/.test(datos.fecha) && !Number.isNaN(Date.parse(datos.fecha)))) errores.push("Fecha inválida");
+    if (errores.length) {
+      res.status(400).json({ error: errores.join(". ") });
+      return;
+    }
+    try {
+      const r = await actualizarPago(id, datos);
+      if (!r.ok && r.motivo === "no_existe") {
+        res.status(404).json({ error: "Pago no encontrado" });
+        return;
+      }
+      if (!r.ok) {
+        res.status(409).json({
+          error: `Este pago es de un registro de diseño: con los demás pagos, el monto no puede pasar de ${formatearPesos(r.maximo)} (el valor del diseño).`,
+        });
+        return;
+      }
+      res.status(200).json({ ok: true });
+    } catch (err) {
+      console.error("Error actualizando pago:", err);
+      res.status(500).json({ error: "No se pudo guardar el pago" });
     }
     return;
   }
