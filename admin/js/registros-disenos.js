@@ -390,6 +390,9 @@ function mostrarFormulario(r) {
   document.getElementById("registro-id").value = r ? r.id : "";
   document.getElementById("registro-fecha").value = r ? r.fecha : hoy();
   document.getElementById("registro-fecha-entrega").value = r && r.fechaEntrega ? r.fechaEntrega : "";
+  // Ya en el taller, la fecha que vale es la del OT (se cambia allá).
+  document.getElementById("info-fecha-entrega").textContent =
+    r && r.estado === "en_taller" ? "Ya está en el taller: cámbiala también en el OT." : "";
   renderSelectDisenador(r ? r.trabajadorId : null);
   // Con pagos ya hechos no se cambia de diseñador (quedarían a nombre de otro).
   document.getElementById("registro-disenador").disabled = !!(r && r.pagos.length);
@@ -546,6 +549,7 @@ async function mostrarFormularioEnvio(r, contenedor) {
         Se crea un pedido para <strong>${escaparHtml(r.cliente)}</strong> en la pestaña <strong>Ventas diseños</strong> del taller, con su cuenta de cobro.
         El pedido queda por <strong>${pesos(r.precioCliente)}</strong>, el precio al cliente con todo incluido: de ahí sale la cera (servicio × peso, con el descuento del cliente) y lo demás queda como diseño.
         ${r.archivoStlUrl ? "Se envía el archivo STL." : "⚠ Este registro no tiene archivo STL: el taller lo tendrá que subir."}
+        ${r.fechaEntrega ? `La entrega al cliente (${fechaCorta(r.fechaEntrega)}) queda como fecha de entrega del pedido y sale en su cuenta de cobro.` : "Sin fecha de entrega al cliente (si la pones antes de enviar, sale en la cuenta de cobro)."}
         ${r.pagadoCliente > 0 ? `Los ${pesos(r.pagadoCliente)} que ya pagó el cliente pasan al pedido como pagos.` : ""}
       </p>
       <div class="form-en-linea">
