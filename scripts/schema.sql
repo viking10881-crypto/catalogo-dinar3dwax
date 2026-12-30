@@ -177,6 +177,9 @@ CREATE TABLE IF NOT EXISTS pagos_cliente_diseno (
 );
 CREATE INDEX IF NOT EXISTS pagos_cliente_diseno_registro_idx ON pagos_cliente_diseno (registro_diseno_id);
 
+-- Fecha en que se le promete entregar la prenda al cliente (opcional, editable).
+ALTER TABLE registros_diseno ADD COLUMN IF NOT EXISTS fecha_entrega DATE;
+
 -- Solicitudes de diseño personalizado (página pública personalizados.html):
 -- el cliente describe la joya que quiere y opcionalmente adjunta una
 -- referencia (imagen/boceto/PDF, subida directo a Blob). Se gestionan desde

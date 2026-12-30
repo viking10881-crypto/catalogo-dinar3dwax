@@ -162,6 +162,7 @@ function filaRegistroHTML(r) {
     <tr class="fila-registro ${abierto ? "abierta" : ""}" data-id="${r.id}" title="Clic para ${abierto ? "ocultar" : "ver"} los pagos">
       <td><span class="flecha-registro">▸</span></td>
       <td>${fechaCorta(r.fecha)}</td>
+      <td>${r.fechaEntrega ? fechaCorta(r.fechaEntrega) : '<span style="color:var(--gris);">—</span>'}</td>
       <td>${escaparHtml(r.cliente)}</td>
       <td>${r.trabajadorNombre ? escaparHtml(r.trabajadorNombre) : '<span style="color:var(--gris);">Sin asignar</span>'}</td>
       <td><strong>${escaparHtml(r.diseno)}</strong></td>
@@ -172,7 +173,7 @@ function filaRegistroHTML(r) {
       <td>${celdaCobroCliente(r)}</td>
       <td><span class="estado-registro estado-${r.otBorradaEnTaller ? "ot_borrada" : r.estado}">${escaparHtml(estado)}</span></td>
     </tr>
-    ${abierto ? `<tr class="detalle-registro" data-id="${r.id}"><td colspan="11">${detalleRegistroHTML(r)}</td></tr>` : ""}
+    ${abierto ? `<tr class="detalle-registro" data-id="${r.id}"><td colspan="12">${detalleRegistroHTML(r)}</td></tr>` : ""}
   `;
 }
 
@@ -363,7 +364,7 @@ function renderTabla() {
     : "";
   cuerpo.innerHTML = filas.length
     ? filas.map(filaRegistroHTML).join("")
-    : `<tr><td colspan="11" class="tabla-vacia">${registros.length ? "Ningún registro coincide con el filtro." : "Todavía no hay registros. Usa “+ Nuevo registro”."}</td></tr>`;
+    : `<tr><td colspan="12" class="tabla-vacia">${registros.length ? "Ningún registro coincide con el filtro." : "Todavía no hay registros. Usa “+ Nuevo registro”."}</td></tr>`;
 }
 
 /* ===================== Formulario de registro ===================== */
@@ -388,6 +389,7 @@ function mostrarFormulario(r) {
   document.getElementById("mensaje-form-registro").textContent = "";
   document.getElementById("registro-id").value = r ? r.id : "";
   document.getElementById("registro-fecha").value = r ? r.fecha : hoy();
+  document.getElementById("registro-fecha-entrega").value = r && r.fechaEntrega ? r.fechaEntrega : "";
   renderSelectDisenador(r ? r.trabajadorId : null);
   // Con pagos ya hechos no se cambia de diseñador (quedarían a nombre de otro).
   document.getElementById("registro-disenador").disabled = !!(r && r.pagos.length);
@@ -484,6 +486,7 @@ document.getElementById("form-registro").addEventListener("submit", async (e) =>
   const id = document.getElementById("registro-id").value;
   const datos = {
     fecha: document.getElementById("registro-fecha").value,
+    fechaEntrega: document.getElementById("registro-fecha-entrega").value,
     trabajadorId: document.getElementById("registro-disenador").value || null,
     cliente: document.getElementById("registro-cliente").value.trim(),
     clienteTelefono: document.getElementById("registro-telefono").value.trim(),

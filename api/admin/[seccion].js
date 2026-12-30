@@ -1289,6 +1289,8 @@ function validarRegistroDisenoBody(body) {
   const datos = {};
   datos.fecha = String(body.fecha || "").trim() || hoyBogota();
   if (!esFechaValida(datos.fecha)) errores.push("Fecha inválida");
+  datos.fechaEntrega = String(body.fechaEntrega || "").trim() || null;
+  if (datos.fechaEntrega && !esFechaValida(datos.fechaEntrega)) errores.push("Fecha de entrega inválida");
   datos.cliente = String(body.cliente || "").trim();
   if (!datos.cliente) errores.push("El cliente es obligatorio");
   datos.clienteTelefono = String(body.clienteTelefono || "").trim();

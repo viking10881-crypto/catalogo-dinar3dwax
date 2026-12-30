@@ -63,10 +63,14 @@
       <input type="hidden" id="registro-id">
       <h2 id="titulo-form-registro" class="titulo-seccion" style="font-size:0.95rem; margin-top:0;">Nuevo registro</h2>
 
-      <div style="display:grid; grid-template-columns:1fr 2fr; gap:12px;">
+      <div style="display:grid; grid-template-columns:1fr 1fr 2fr; gap:12px;">
         <div>
           <label for="registro-fecha">Fecha</label>
           <input type="date" id="registro-fecha" required>
+        </div>
+        <div>
+          <label for="registro-fecha-entrega">Entrega al cliente</label>
+          <input type="date" id="registro-fecha-entrega">
         </div>
         <div>
           <label for="registro-disenador">Diseñador asignado</label>
@@ -146,7 +150,7 @@
       <table class="tabla-admin">
         <thead>
           <tr>
-            <th></th><th>Fecha</th><th>Cliente</th><th>Diseñador</th><th>Diseño</th><th>Descripción</th>
+            <th></th><th>Fecha</th><th>Entrega al cliente</th><th>Cliente</th><th>Diseñador</th><th>Diseño</th><th>Descripción</th>
             <th>Valor diseño</th><th>Pagado al diseñador</th><th>Saldo diseñador</th><th>Pagó el cliente</th><th>Estado</th>
           </tr>
         </thead>
@@ -160,6 +164,6 @@
 <script src="/admin/js/admin.js?v=7"></script>
 <script src="/admin/js/layout.js?v=9"></script>
 <script src="/admin/js/finanzas.js?v=10"></script>
-<script src="/admin/js/registros-disenos.js?v=5"></script>
+<script src="/admin/js/registros-disenos.js?v=6"></script>
 </body>
 </html>
